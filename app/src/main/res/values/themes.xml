@@ -1,0 +1,8 @@
+<resources>
+    <style name="Theme.DriveDeck" parent="Theme.AppCompat.NoActionBar">
+        <item name="android:windowBackground">@color/bg_primary</item>
+        <item name="android:statusBarColor">@color/bg_primary</item>
+        <item name="android:navigationBarColor">@color/bg_primary</item>
+        <item name="android:windowFullscreen">true</item>
+    </style>
+</resources>
