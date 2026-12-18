@@ -174,7 +174,7 @@ class MainActivity : Activity(), LocationListener {
         weatherCard.addView(weatherInfo, LinearLayout.LayoutParams(0, -1, 1f))
         leftCol.addView(weatherCard, LinearLayout.LayoutParams(-1, 0, 0.9f))
 
-        body.addView(leftCol, LinearLayout.LayoutParams(0, -1, 1f).apply { endMargin = dp(12) })
+        body.addView(leftCol, LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(12) })
 
         val rightCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
@@ -222,10 +222,10 @@ class MainActivity : Activity(), LocationListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        dock.addView(dockButton("🗺️", "MAPS") { openMaps() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { endMargin = dp(10) })
-        dock.addView(dockButton("📞", "PHONE") { openPhone() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { endMargin = dp(10) })
-        dock.addView(dockButton("🎵", "MUSIC") { openMusic() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { endMargin = dp(10) })
-        dock.addView(dockButton("📱", "APPS") { showApps() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { endMargin = dp(10) })
+        dock.addView(dockButton("🗺️", "MAPS") { openMaps() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
+        dock.addView(dockButton("📞", "PHONE") { openPhone() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
+        dock.addView(dockButton("🎵", "MUSIC") { openMusic() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
+        dock.addView(dockButton("📱", "APPS") { showApps() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
         dock.addView(dockButton("⚙️", "SETTINGS") { openSettings() }, LinearLayout.LayoutParams(0, dp(72), 1f))
         root.addView(dock)
 
@@ -274,7 +274,7 @@ class MainActivity : Activity(), LocationListener {
         root.addView(header)
 
         val recyclerView = RecyclerView(this).apply {
-            layoutManager = LinearLayoutManager(this@showApps)
+            layoutManager = LinearLayoutManager(this@MainActivity)
             setPadding(0, dp(16), 0, 0)
             clipToPadding = false
         }
@@ -350,6 +350,7 @@ class MainActivity : Activity(), LocationListener {
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    private fun dp(value: Float): Float = value * resources.displayMetrics.density
 
     private fun requestGpsPermissionIfNeeded() {
         if (checkSelfPermission(Manifest.permission.ACCESS_FINE_LOCATION) != PackageManager.PERMISSION_GRANTED) {
