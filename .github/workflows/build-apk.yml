@@ -17,14 +17,18 @@ jobs:
         with:
           java-version: '17'
           distribution: temurin
-      - name: Setup Android SDK
-        uses: android-actions/setup-android@v3
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v4
       - name: Fix Gradle permissions
         run: |
           sed -i -e 's/\r$//' gradlew
           chmod +x gradlew
+      - name: Verify Android SDK
+        run: |
+          echo "ANDROID_HOME=$ANDROID_HOME"
+          test -d "$ANDROID_HOME/platform-tools"
+          test -d "$ANDROID_HOME/platforms"
+
       - name: Build Debug APK
         run: ./gradlew assembleDebug --stacktrace
       - name: Upload APK
