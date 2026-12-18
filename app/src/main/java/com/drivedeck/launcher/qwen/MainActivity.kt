@@ -56,7 +56,7 @@ class MainActivity : Activity(), LocationListener {
         }
     }
 
-    private object DriveDeckTheme {
+            object DriveDeckTheme {
         val bgPrimary = Color.parseColor("#0B0C10")
         val bgSurface = Color.parseColor("#1A1D24")
         val bgSurfaceElevated = Color.parseColor("#252A33")
@@ -482,8 +482,10 @@ class MainActivity : Activity(), LocationListener {
     }
 
     private fun openMusic() {
-        if (!launchFirst("com.spotify.music", "com.google.android.apps.youtube.music")) {
-            showApps()
+        try {
+            startActivity(Intent(this, MusicPlayerActivity::class.java))
+        } catch (e: Exception) {
+            toast("Could not open music player")
         }
     }
 
