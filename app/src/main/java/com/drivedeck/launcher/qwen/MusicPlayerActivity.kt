@@ -5,14 +5,12 @@ import android.app.Activity
 import android.content.pm.PackageManager
 import android.database.Cursor
 import android.media.MediaPlayer
-import android.net.Uri
 import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
 import android.provider.MediaStore
 import android.view.Gravity
-import android.view.View
 import android.view.WindowManager
 import android.widget.LinearLayout
 import android.widget.SeekBar
@@ -27,7 +25,6 @@ class MusicPlayerActivity : Activity() {
     private var mediaPlayer: MediaPlayer? = null
     private var tracks: List<Track> = emptyList()
     private var currentTrackIndex = 0
-    private var isPlaying = false
 
     private lateinit var trackTitle: TextView
     private lateinit var trackArtist: TextView
@@ -146,23 +143,20 @@ class MusicPlayerActivity : Activity() {
             )
         }
 
-        // Header
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
         header.addView(modernLabel("🎵 MUSIC PLAYER", 28f, true, MainActivity.DriveDeckTheme.accent))
-        header.addView(LinearLayout(this).apply { layoutWeight = 1f })
+        header.addView(LinearLayout(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
         header.addView(dockButton("←", "BACK") { finish() })
         root.addView(header)
 
-        // Body
         val body = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(0, dp(20), 0, dp(20))
         }
 
-        // Left: Track List
         val trackListScroll = android.widget.ScrollView(this)
         trackListContainer = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
@@ -192,7 +186,6 @@ class MusicPlayerActivity : Activity() {
         trackListScroll.addView(trackListContainer)
         body.addView(trackListScroll, LinearLayout.LayoutParams(0, -1, 0.6f).apply { marginEnd = dp(16) })
 
-        // Right: Player Controls
         val playerPanel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
@@ -210,7 +203,6 @@ class MusicPlayerActivity : Activity() {
         }
         playerPanel.addView(trackArtist, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
 
-        // Seek Bar
         seekBar = SeekBar(this).apply {
             max = 100
             progress = 0
@@ -227,18 +219,14 @@ class MusicPlayerActivity : Activity() {
         }
         playerPanel.addView(seekBar, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(24) })
 
-        // Time labels
-        val timeRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-        }
+        val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
         currentTime = modernLabel("0:00", 12f, false, MainActivity.DriveDeckTheme.textSecondary)
         timeRow.addView(currentTime)
-        timeRow.addView(LinearLayout(this).apply { layoutWeight = 1f })
+        timeRow.addView(LinearLayout(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
         totalTime = modernLabel("0:00", 12f, false, MainActivity.DriveDeckTheme.textSecondary)
         timeRow.addView(totalTime)
         playerPanel.addView(timeRow, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
 
-        // Control buttons
         val controls = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER
@@ -267,7 +255,6 @@ class MusicPlayerActivity : Activity() {
             setDataSource(track.path)
             prepare()
             start()
-            isPlaying = true
             seekBar.max = duration
             seekBar.progress = 0
             totalTime.text = formatTime(duration)
@@ -276,7 +263,6 @@ class MusicPlayerActivity : Activity() {
         trackTitle.text = track.title
         trackArtist.text = track.artist
         playPauseBtn.text = "⏸"
-        isPlaying = true
 
         handler.post(updateProgress)
     }
@@ -286,12 +272,10 @@ class MusicPlayerActivity : Activity() {
             if (mp.isPlaying) {
                 mp.pause()
                 playPauseBtn.text = "▶"
-                isPlaying = false
                 handler.removeCallbacks(updateProgress)
             } else {
                 mp.start()
                 playPauseBtn.text = "⏸"
-                isPlaying = true
                 handler.post(updateProgress)
             }
         }
@@ -355,12 +339,15 @@ class MusicPlayerActivity : Activity() {
     private fun roundedCard(color: Int, radius: Float): android.graphics.drawable.GradientDrawable {
         return android.graphics.drawable.GradientDrawable().apply {
             setColor(color)
-            cornerRadius = dp(radius).toFloat()
+            cornerRadius = dp(radius) // Fixed: now uses the Float overload
             setStroke(dp(1), android.graphics.Color.argb(30, 255, 255, 255))
         }
     }
 
     private fun dp(value: Int): Int = (value * resources.displayMetrics.density).toInt()
+    
+    // Added Float overload to fix compilation error
+    private fun dp(value: Float): Float = value * resources.displayMetrics.density
 
     private fun formatTime(millis: Int): String {
         val minutes = millis / 1000 / 60
