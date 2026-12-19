@@ -38,7 +38,7 @@ class MapWebView(context: Context) : WebView(context) {
                 <div id="map"></div>
                 <script>
                     var map = L.map('map', { zoomControl: false, attributionControl: false }).setView([$lat, $lon], 13);
-                    L.tileLayer('https://{s}.basemaps.cartocdn.com/dark_all/{z}/{x}/{y}{r}.png', {
+                    L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5sog_1_b0da11d743f1d81c096fa6dc', {
                         maxZoom: 19
                     }).addTo(map);
                     L.marker([$lat, $lon]).addTo(map);
