@@ -47,6 +47,7 @@ class MainActivity : Activity(), LocationListener {
     private var lastWeatherFetch = 0L
     private var locationStarted = false
     private var showingApps = false
+    private var navListenerRegistered = false
 
     private val navListener: (String, String) -> Unit = { _, _ -> }
 
@@ -84,6 +85,9 @@ class MainActivity : Activity(), LocationListener {
     override fun onResume() {
         super.onResume()
         if (::locationManager.isInitialized) startGpsIfAllowed()
+        if (!showingApps) {
+            buildHome()
+        }
     }
 
     override fun onPause() {
@@ -94,7 +98,10 @@ class MainActivity : Activity(), LocationListener {
     override fun onDestroy() {
         handler.removeCallbacksAndMessages(null)
         stopGps()
-        NavStateManager.removeListener(navListener)
+        if (navListenerRegistered) {
+            NavStateManager.removeListener(navListener)
+            navListenerRegistered = false
+        }
         io.shutdown()
         super.onDestroy()
     }
@@ -241,15 +248,17 @@ class MainActivity : Activity(), LocationListener {
             }
         })
 
-        NavStateManager.removeListener(navListener)
-        NavStateManager.addListener { instruction, details ->
-            runOnUiThread {
-                root.findViewById<TextView>(navInstruction.id)?.text = instruction
-                root.findViewById<TextView>(navDetails.id)?.text = details
-                if (instruction != "No active navigation") {
-                    navPermBtn.visibility = View.GONE
+        if (!navListenerRegistered) {
+            NavStateManager.addListener { instruction, details ->
+                runOnUiThread {
+                    root.findViewById<TextView>(navInstruction.id)?.text = instruction
+                    root.findViewById<TextView>(navDetails.id)?.text = details
+                    if (instruction != "No active navigation") {
+                        navPermBtn.visibility = View.GONE
+                    }
                 }
             }
+            navListenerRegistered = true
         }
     }
 
