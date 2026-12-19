@@ -137,62 +137,44 @@ class MainActivity : Activity(), LocationListener {
         statusBar.addView(gpsDot)
         statusBar.addView(gpsLabel)
         statusBar.addView(LinearLayout(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
-        val weatherMini = modernLabel("—", 12f, false, DriveDeckTheme.textSecondary).apply {
-            id = View.generateViewId()
-            tag = "weatherMini"
-        }
-        statusBar.addView(weatherMini)
         root.addView(statusBar)
 
-        // TWO GLASS WINDOWS
-        val windowsRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            setPadding(0, 0, 0, dp(16))
+        // MAIN GLASS WINDOW (Analog Clock + Weather)
+        val mainCard = glassCard().apply {
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(16) }
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
         }
 
-        // LEFT WINDOW: Digital clock + date + weather
-        val leftWindow = glassCard().apply {
-            layoutParams = LinearLayout.LayoutParams(0, 0, 1f).apply {
-                height = 0
-                weight = 1f
-                bottomMargin = 0
-            }
-            // We'll set fixed height after
+        // Analog Clock (takes most space)
+        val analogClock = AnalogClockView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
         }
-        leftWindow.layoutParams = LinearLayout.LayoutParams(0, dp(280), 1f).apply { marginEnd = dp(12) }
+        mainCard.addView(analogClock)
 
-        val timeBig = modernLabel("00:00", 72f, true, DriveDeckTheme.textPrimary).apply {
-            id = View.generateViewId()
-            tag = "timeBig"
-            setPadding(0, dp(8), 0, 0)
-        }
-        leftWindow.addView(timeBig)
-
-        val dateLabel = modernLabel("Loading...", 18f, false, DriveDeckTheme.textSecondary).apply {
-            id = View.generateViewId()
-            tag = "dateLabel"
-            setPadding(0, dp(4), 0, dp(16))
-        }
-        leftWindow.addView(dateLabel)
-
-        val weatherBox = LinearLayout(this).apply {
+        // Weather Row (below clock)
+        val weatherRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(12), dp(12), dp(12))
+            setPadding(dp(16), dp(12), dp(16), dp(12))
             background = GradientDrawable().apply {
                 cornerRadius = dp(18).toFloat()
                 setColor(Color.argb(30, 96, 165, 250))
                 setStroke(dp(1), Color.argb(40, 96, 165, 250))
             }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
         }
+        
         val weatherAnim = WeatherAnimationView(this).apply {
             layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
             tag = "weatherAnim"
         }
-        weatherBox.addView(weatherAnim)
+        weatherRow.addView(weatherAnim)
+        
         val weatherInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), 0, 0, 0)
+            layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
         }
         weatherInfo.addView(modernLabel("WEATHER", 10f, true, DriveDeckTheme.accent))
         val weatherValue = modernLabel("Waiting for GPS…", 16f, true, DriveDeckTheme.textPrimary).apply {
@@ -205,59 +187,53 @@ class MainActivity : Activity(), LocationListener {
             tag = "weatherCity"
         }
         weatherInfo.addView(weatherCity)
-        weatherBox.addView(weatherInfo, LinearLayout.LayoutParams(0, -1, 1f))
-        leftWindow.addView(weatherBox, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(8) })
-
-        windowsRow.addView(leftWindow)
-
-        // RIGHT WINDOW: Analog clock
-        val rightWindow = glassCard().apply {
-            layoutParams = LinearLayout.LayoutParams(0, dp(280), 1f)
-            gravity = Gravity.CENTER
-        }
-        val analogClock = AnalogClockView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(-1, -1)
-        }
-        rightWindow.addView(analogClock)
-        windowsRow.addView(rightWindow)
-
-        root.addView(windowsRow, LinearLayout.LayoutParams(-1, 0, 1f))
+        weatherRow.addView(weatherInfo)
+        
+        mainCard.addView(weatherRow)
+        root.addView(mainCard)
 
         // GLASS DOCK
         val dock = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(0, dp(4), 0, 0)
         }
-        dock.addView(glassDockBtn(R.drawable.ic_maps, "MAPS") { openMaps() }, LinearLayout.LayoutParams(0, dp(80), 1f).apply { marginEnd = dp(10) })
-        dock.addView(glassDockBtn(R.drawable.ic_phone, "PHONE") { openPhone() }, LinearLayout.LayoutParams(0, dp(80), 1f).apply { marginEnd = dp(10) })
-        dock.addView(glassDockBtn(R.drawable.ic_music, "MUSIC") { openMusic() }, LinearLayout.LayoutParams(0, dp(80), 1f).apply { marginEnd = dp(10) })
-        dock.addView(glassDockBtn(R.drawable.ic_apps, "APPS") { showApps() }, LinearLayout.LayoutParams(0, dp(80), 1f).apply { marginEnd = dp(10) })
-        dock.addView(glassDockBtn(R.drawable.ic_settings, "SETTINGS") { openSettings() }, LinearLayout.LayoutParams(0, dp(80), 1f))
+        dock.addView(glassDockBtn(R.drawable.ic_maps, "MAPS") { openMaps() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
+        dock.addView(glassDockBtn(R.drawable.ic_phone, "PHONE") { openPhone() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
+        dock.addView(glassDockBtn(R.drawable.ic_music, "MUSIC") { openMusic() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
+        dock.addView(glassDockBtn(R.drawable.ic_apps, "APPS") { showApps() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
+        dock.addView(glassDockBtn(R.drawable.ic_settings, "SETTINGS") { openSettings() }, LinearLayout.LayoutParams(0, dp(72), 1f))
         root.addView(dock)
 
         setContentView(root)
 
-        // Clock updater
-        handler.post(object : Runnable {
-            override fun run() {
-                val now = Calendar.getInstance()
-                val h = now.get(Calendar.HOUR_OF_DAY)
-                val m = now.get(Calendar.MINUTE)
-                root.findViewWithTag<TextView>("timeBig")?.text = String.format(Locale.getDefault(), "%02d:%02d", h, m)
-                root.findViewWithTag<TextView>("dateLabel")?.text = SimpleDateFormat("EEE, MMM dd", Locale.getDefault()).format(Date())
-                handler.postDelayed(this, 15_000)
-            }
-        })
-
-        // Nav listener
         if (!navListenerRegistered) {
-            NavStateManager.addListener { instruction, details ->
-                runOnUiThread {
-                    // Could add nav overlay here
-                }
-            }
+            NavStateManager.addListener { instruction, details -> runOnUiThread {} }
             navListenerRegistered = true
+        }
+    }
+
+    private fun glassDockBtn(iconRes: Int, label: String, action: () -> Unit): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(22).toFloat()
+                setColor(Color.argb(40, 30, 41, 59))
+                setStroke(dp(1), Color.argb(50, 96, 165, 250))
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+
+            val iconView = ImageView(this@MainActivity).apply {
+                setImageResource(iconRes)
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { bottomMargin = dp(4) }
+                setColorFilter(DriveDeckTheme.accent)
+            }
+            addView(iconView)
+            addView(modernLabel(label, 10f, true, DriveDeckTheme.textSecondary),
+                LinearLayout.LayoutParams(-2, -2))
         }
     }
 

@@ -96,6 +96,13 @@ class AnalogClockView @JvmOverloads constructor(
         canvas.drawCircle(cx, cy, 8f, centerPaint)
         centerPaint.color = Color.WHITE
         canvas.drawCircle(cx, cy, 3f, centerPaint)
+        
+        // Digital time in center (scientific calculator style)
+        timeTextPaint.typeface = Typeface.MONOSPACE
+        timeTextPaint.color = Color.parseColor("#60A5FA")
+        timeTextPaint.textSize = radius * 0.22f
+        val timeStr = String.format("%02d:%02d:%02d", hour, minute, second)
+        canvas.drawText(timeStr, cx, cy + radius * 0.35f, timeTextPaint)
 
         // Digital time at bottom of clock face
         timeTextPaint.color = Color.argb(180, 248, 250, 252)
