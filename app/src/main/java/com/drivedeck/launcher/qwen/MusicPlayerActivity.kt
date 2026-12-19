@@ -1,14 +1,18 @@
 package com.drivedeck.launcher.qwen
 
+import android.Manifest
 import android.app.Activity
 import android.content.ComponentName
 import android.content.Context
 import android.content.Intent
 import android.content.ServiceConnection
+import android.content.pm.PackageManager
 import android.database.Cursor
 import android.graphics.Color
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
+import android.net.Uri
+import android.os.Build
 import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
@@ -21,6 +25,7 @@ import android.widget.LinearLayout
 import android.widget.ScrollView
 import android.widget.SeekBar
 import android.widget.TextView
+import android.widget.Toast
 import java.io.File
 import java.util.Locale
 
@@ -41,6 +46,7 @@ class MusicPlayerActivity : Activity() {
     private lateinit var btnShuffle: ImageView
     private lateinit var btnRepeat: ImageView
     private lateinit var queueContainer: LinearLayout
+    private lateinit var rootLayout: LinearLayout
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
@@ -60,11 +66,15 @@ class MusicPlayerActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
-        loadTracks()
-        buildUI()
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        
+        buildUI() // Build empty UI first
+        
         val intent = Intent(this, MusicService::class.java)
         startForegroundService(intent)
         bindService(intent, connection, Context.BIND_AUTO_CREATE)
+        
+        checkPermissionsAndLoad()
     }
 
     override fun onDestroy() {
@@ -73,39 +83,89 @@ class MusicPlayerActivity : Activity() {
         handler.removeCallbacksAndMessages(null)
     }
 
+    private fun checkPermissionsAndLoad() {
+        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            Manifest.permission.READ_MEDIA_AUDIO
+        } else {
+            Manifest.permission.READ_EXTERNAL_STORAGE
+        }
+
+        if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
+            requestPermissions(arrayOf(permission), 101)
+        } else {
+            loadTracks()
+        }
+    }
+
+    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
+        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
+        if (requestCode == 101 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
+            loadTracks()
+        } else {
+            Toast.makeText(this, "Permission denied. Cannot show songs.", Toast.LENGTH_LONG).show()
+        }
+    }
+
     private fun loadTracks() {
         val trackList = mutableListOf<Track>()
-        val uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        val proj = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE, MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.DURATION)
-        val cursor: Cursor? = contentResolver.query(uri, proj, "${MediaStore.Audio.Media.IS_MUSIC} != 0", null, "${MediaStore.Audio.Media.TITLE} ASC")
+        val uri: Uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val proj = arrayOf(
+            MediaStore.Audio.Media._ID,
+            MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST,
+            MediaStore.Audio.Media.DATA,
+            MediaStore.Audio.Media.DURATION
+        )
+        // Filter out files shorter than 5 seconds to avoid sound effects
+        val selection = "${MediaStore.Audio.Media.DURATION} > 5000"
+        val cursor: Cursor? = contentResolver.query(uri, proj, selection, null, "${MediaStore.Audio.Media.TITLE} ASC")
+        
         cursor?.use {
             while (it.moveToNext()) {
                 val path = it.getString(it.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA))
+                val title = it.getString(it.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE))
+                val artist = it.getString(it.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST))
+                val duration = it.getInt(it.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION))
+                
                 if (File(path).exists()) {
-                    trackList.add(Track(it.getLong(0), it.getString(1) ?: "Unknown", it.getString(2) ?: "Unknown", path, it.getInt(4)))
+                    trackList.add(Track(0, title ?: "Unknown", artist ?: "Unknown", path, duration))
                 }
             }
         }
         tracks = trackList
+        
+        // Rebuild UI with tracks
+        buildUI()
+        
+        if (isBound && musicService!!.getTrack() == null && tracks.isNotEmpty()) {
+            musicService!!.setTracks(tracks)
+            musicService!!.playTrack(0)
+            updateUI()
+        }
     }
 
     private fun buildUI() {
-        val root = LinearLayout(this).apply {
+        if (::rootLayout.isInitialized) rootLayout.removeAllViews()
+        else rootLayout = LinearLayout(this)
+
+        rootLayout.apply {
             orientation = LinearLayout.HORIZONTAL
             setPadding(dp(24), dp(20), dp(24), dp(20))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(MainActivity.DriveDeckTheme.bgPrimary, Color.parseColor("#0F1115")))
+            layoutParams = LinearLayout.LayoutParams(-1, -1)
         }
 
         // LEFT: QUEUE
         val queueScroll = ScrollView(this)
         queueContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, dp(16), 0) }
+        
         queueContainer.addView(TextView(this).apply { 
             text = "QUEUE (${tracks.size})"; textSize = 18f; setTextColor(MainActivity.DriveDeckTheme.accent)
             setTypeface(null, Typeface.BOLD); setPadding(0, 0, 0, dp(16)) 
         })
 
         if (tracks.isEmpty()) {
-            queueContainer.addView(TextView(this).apply { text = "No music found"; textSize = 16f; setTextColor(MainActivity.DriveDeckTheme.textSecondary) })
+            queueContainer.addView(TextView(this).apply { text = "No music found. Check permissions."; textSize = 16f; setTextColor(MainActivity.DriveDeckTheme.textSecondary) })
         } else {
             tracks.forEachIndexed { index, track ->
                 val item = LinearLayout(this).apply {
@@ -123,7 +183,7 @@ class MusicPlayerActivity : Activity() {
             }
         }
         queueScroll.addView(queueContainer)
-        root.addView(queueScroll, LinearLayout.LayoutParams(0, -1, 0.4f))
+        rootLayout.addView(queueScroll, LinearLayout.LayoutParams(0, -1, 0.4f))
 
         // RIGHT: PLAYER
         val playerPanel = LinearLayout(this).apply {
@@ -137,7 +197,7 @@ class MusicPlayerActivity : Activity() {
             layoutParams = LinearLayout.LayoutParams(dp(200), dp(200)).apply { gravity = Gravity.CENTER; bottomMargin = dp(24) }
             scaleType = ImageView.ScaleType.CENTER_CROP
             background = GradientDrawable().apply { setColor(MainActivity.DriveDeckTheme.bgSurfaceElevated); cornerRadius = dp(16).toFloat() }
-            setImageResource(android.R.drawable.ic_media_play)
+            setImageResource(R.drawable.ic_music)
         }
         playerPanel.addView(albumArt)
 
@@ -179,8 +239,8 @@ class MusicPlayerActivity : Activity() {
         controls.addView(btnRepeat)
         playerPanel.addView(controls)
 
-        root.addView(playerPanel)
-        setContentView(root)
+        rootLayout.addView(playerPanel)
+        setContentView(rootLayout)
     }
 
     private fun iconBtn(res: Int, size: Int, action: () -> Unit): ImageView {
