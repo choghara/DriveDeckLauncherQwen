@@ -23,7 +23,6 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.ScaleAnimation
-import android.view.animation.ScaleAnimation
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -170,7 +169,6 @@ class MainActivity : Activity(), LocationListener {
             gravity = Gravity.CENTER_VERTICAL
         }
         val weatherIcon = modernLabel("🌡️", 32f, false, DriveDeckTheme.textPrimary)
-        pulseAnimation(weatherIcon)
         val weatherInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), 0, 0, 0)
@@ -187,6 +185,7 @@ class MainActivity : Activity(), LocationListener {
         weatherInfo.addView(weatherValue)
         weatherInfo.addView(weatherCity, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
         weatherCard.addView(weatherIcon)
+        pulseAnimation(weatherIcon)
         weatherCard.addView(weatherInfo, LinearLayout.LayoutParams(0, -1, 1f))
         leftCol.addView(weatherCard, LinearLayout.LayoutParams(-1, 0, 0.9f))
 
