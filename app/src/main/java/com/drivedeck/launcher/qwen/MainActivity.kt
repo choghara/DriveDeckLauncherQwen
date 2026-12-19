@@ -221,7 +221,7 @@ class MainActivity : Activity(), LocationListener {
             setPadding(dp(24), dp(10), dp(24), dp(10))
             setOnClickListener { requestNavPermission() }
         }
-        navCard.addView(navPermBtn, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8), bottomMargin = dp(12), gravity = Gravity.CENTER })
+        navCard.addView(navPermBtn, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8); bottomMargin = dp(12); gravity = Gravity.CENTER })
 
         rightCol.addView(navCard, LinearLayout.LayoutParams(-1, -1))
         body.addView(rightCol, LinearLayout.LayoutParams(0, -1, 1.2f))
