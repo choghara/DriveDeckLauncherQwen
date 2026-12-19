@@ -41,9 +41,9 @@ class MusicPlayerActivity : Activity() {
     private lateinit var seekBar: SeekBar
     private lateinit var currentTime: TextView
     private lateinit var totalTime: TextView
-    private lateinit var btnPlayPause: TextView
-    private lateinit var btnShuffle: TextView
-    private lateinit var btnRepeat: TextView
+    private lateinit var btnPlayPause: ImageView
+    private lateinit var btnShuffle: ImageView
+    private lateinit var btnRepeat: ImageView
     private lateinit var queueContainer: LinearLayout
 
     private val connection = object : ServiceConnection {
@@ -171,13 +171,13 @@ class MusicPlayerActivity : Activity() {
         playerPanel.addView(timeRow)
 
         val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(32) } }
-        btnShuffle = controlBtn("🔀", 24f) { musicService?.let { it.isShuffle = !it.isShuffle; updateBtnStates() } }
-        btnRepeat = controlBtn("🔁", 24f) { musicService?.let { it.repeatMode = (it.repeatMode + 1) % 3; updateBtnStates() } }
+        btnShuffle = iconControlBtn(R.drawable.ic_shuffle, 48f) { musicService?.let { it.isShuffle = !it.isShuffle; updateBtnStates() } }
+        btnRepeat = iconControlBtn(R.drawable.ic_repeat, 48f) { musicService?.let { it.repeatMode = (it.repeatMode + 1) % 3; updateBtnStates() } }
         controls.addView(btnShuffle)
-        controls.addView(controlBtn("⏮", 36f) { musicService?.playPrev() })
-        btnPlayPause = controlBtn("▶", 48f) { musicService?.togglePlayPause() }
+        controls.addView(iconControlBtn(R.drawable.ic_prev, 56f) { musicService?.playPrev() })
+        btnPlayPause = iconControlBtn(R.drawable.ic_play, 72f) { musicService?.togglePlayPause() }
         controls.addView(btnPlayPause)
-        controls.addView(controlBtn("⏭", 36f) { musicService?.playNext() })
+        controls.addView(iconControlBtn(R.drawable.ic_next, 56f) { musicService?.playNext() })
         controls.addView(btnRepeat)
         playerPanel.addView(controls)
 
@@ -185,11 +185,15 @@ class MusicPlayerActivity : Activity() {
         setContentView(root)
     }
 
-    private fun controlBtn(text: String, size: Float, action: () -> Unit): TextView {
-        return TextView(this).apply {
-            this.text = text; textSize = size; setTextColor(MainActivity.DriveDeckTheme.accent)
-            gravity = Gravity.CENTER; setPadding(dp(20), dp(10), dp(20), dp(10))
-            isClickable = true; setOnClickListener { action() }
+    private fun iconControlBtn(iconRes: Int, size: Int, action: () -> Unit): ImageView {
+        return ImageView(this).apply {
+            setImageResource(iconRes)
+            layoutParams = LinearLayout.LayoutParams(size, size).apply {
+                marginStart = dp(12); marginEnd = dp(12)
+            }
+            setColorFilter(MainActivity.DriveDeckTheme.accent)
+            isClickable = true
+            setOnClickListener { action() }
         }
     }
 
@@ -205,10 +209,10 @@ class MusicPlayerActivity : Activity() {
 
     private fun updateBtnStates() {
         musicService?.let {
-            btnPlayPause.text = if (it.isPlaying) "⏸" else "▶"
+            btnPlayPause.setImageResource(if (it.isPlaying) R.drawable.ic_pause else R.drawable.ic_play)
             btnShuffle.setTextColor(if (it.isShuffle) MainActivity.DriveDeckTheme.accent else MainActivity.DriveDeckTheme.textSecondary)
-            val repeatIcons = arrayOf("🔁", "🔂", "🔁") // Off, One, All
-            btnRepeat.text = repeatIcons[it.repeatMode]
+            val repeatIcons = arrayOf(R.drawable.ic_repeat, R.drawable.ic_repeat, R.drawable.ic_repeat)
+            btnRepeat.setImageResource(repeatIcons[it.repeatMode])
             btnRepeat.setTextColor(if (it.repeatMode > 0) MainActivity.DriveDeckTheme.accent else MainActivity.DriveDeckTheme.textSecondary)
         }
     }

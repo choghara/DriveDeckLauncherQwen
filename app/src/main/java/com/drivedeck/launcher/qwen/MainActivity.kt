@@ -22,6 +22,8 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.graphics.drawable.VectorDrawable
+import android.widget.ImageView
 import android.view.animation.ScaleAnimation
 import android.view.WindowManager
 import android.widget.Button
@@ -168,7 +170,9 @@ class MainActivity : Activity(), LocationListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val weatherIcon = modernLabel("🌡️", 32f, false, DriveDeckTheme.textPrimary)
+        val weatherIcon = WeatherAnimationView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(80), dp(80))
+        }
         val weatherInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), 0, 0, 0)
@@ -184,6 +188,7 @@ class MainActivity : Activity(), LocationListener {
         }
         weatherInfo.addView(weatherValue)
         weatherInfo.addView(weatherCity, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
+        weatherIcon.tag = "weatherAnim"
         weatherCard.addView(weatherIcon)
         
         weatherCard.addView(weatherInfo, LinearLayout.LayoutParams(0, -1, 1f))
@@ -231,11 +236,11 @@ class MainActivity : Activity(), LocationListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        dock.addView(dockButton("🗺️", "MAPS") { openMaps() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
-        dock.addView(dockButton("📞", "PHONE") { openPhone() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
-        dock.addView(dockButton("🎵", "MUSIC") { openMusic() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
-        dock.addView(dockButton("📱", "APPS") { showApps() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
-        dock.addView(dockButton("⚙️", "SETTINGS") { openSettings() }, LinearLayout.LayoutParams(0, dp(72), 1f))
+        dock.addView(iconButton(R.drawable.ic_maps, "MAPS") { openMaps() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
+        dock.addView(iconButton(R.drawable.ic_phone, "PHONE") { openPhone() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
+        dock.addView(iconButton(R.drawable.ic_music, "MUSIC") { openMusic() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
+        dock.addView(iconButton(R.drawable.ic_apps, "APPS") { showApps() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
+        dock.addView(iconButton(R.drawable.ic_settings, "SETTINGS") { openSettings() }, LinearLayout.LayoutParams(0, dp(72), 1f))
         root.addView(dock)
 
         setContentView(root)
@@ -426,7 +431,7 @@ class MainActivity : Activity(), LocationListener {
                 val geocoder = Geocoder(this, java.util.Locale.getDefault())
                 val addresses = geocoder.getFromLocation(location.latitude, location.longitude, 1)
                 if (addresses != null && addresses.isNotEmpty()) {
-                    val city = addresses[0].locality ?: addresses[0].adminArea ?: "Current Location"
+                    val city = "${addresses[0].locality ?: ""} ${addresses[0].subAdminArea ?: addresses[0].adminArea ?: ""}".trim()
                     runOnUiThread {
                         window.decorView.findViewWithTag<TextView>("weatherCity")?.text = city
                     }
@@ -443,7 +448,7 @@ class MainActivity : Activity(), LocationListener {
     private fun fetchWeather(lat: Double, lon: Double) {
         io.execute {
             try {
-                val url = URL("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code&timezone=auto")
+                val url = URL("https://api.open-meteo.com/v1/forecast?latitude=$lat&longitude=$lon&current=temperature_2m,weather_code,wind_speed_10m,wind_direction_10m&timezone=auto")
                 val conn = url.openConnection() as HttpURLConnection
                 conn.connectTimeout = 8000
                 conn.readTimeout = 8000
@@ -452,9 +457,11 @@ class MainActivity : Activity(), LocationListener {
                 val current = JSONObject(response).getJSONObject("current")
                 val temp = current.optDouble("temperature_2m")
                 val code = current.optInt("weather_code")
-                val summary = "${weatherEmoji(code)}  ${temp.toInt()}°C  •  ${weatherDescription(code)}"
+                val windSpeed = current.optJSONObject("wind_speed_10m")?.optDouble("value") ?: current.optDouble("wind_speed_10m", 0.0)
+                val summary = "${temp.toInt()}°C  •  ${weatherDescription(code)}  •  💨 ${windSpeed.toInt()} km/h"
                 runOnUiThread {
                     window.decorView.findViewWithTag<TextView>("weatherValue")?.text = summary
+                    window.decorView.findViewWithTag<WeatherAnimationView>("weatherAnim")?.weatherCode = code
                 }
             } catch (_: Exception) {
                 runOnUiThread {
@@ -535,4 +542,27 @@ class MainActivity : Activity(), LocationListener {
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    private fun iconButton(iconRes: Int, label: String, action: () -> Unit): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(8), dp(10), dp(8), dp(10))
+            background = roundedCard(DriveDeckTheme.bgSurface, DriveDeckTheme.radiusMedium)
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+
+            val iconView = ImageView(this@MainActivity).apply {
+                setImageResource(iconRes)
+                layoutParams = LinearLayout.LayoutParams(dp(32), dp(32)).apply {
+                    bottomMargin = dp(4)
+                }
+                setColorFilter(DriveDeckTheme.accent)
+            }
+            addView(iconView)
+            addView(modernLabel(label, 11f, true, DriveDeckTheme.textSecondary),
+                LinearLayout.LayoutParams(-2, -2))
+        }
+    }
 }
