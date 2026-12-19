@@ -185,7 +185,7 @@ class MainActivity : Activity(), LocationListener {
         weatherInfo.addView(weatherValue)
         weatherInfo.addView(weatherCity, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
         weatherCard.addView(weatherIcon)
-        pulseAnimation(weatherIcon)
+        
         weatherCard.addView(weatherInfo, LinearLayout.LayoutParams(0, -1, 1f))
         leftCol.addView(weatherCard, LinearLayout.LayoutParams(-1, 0, 0.9f))
 
@@ -535,16 +535,4 @@ class MainActivity : Activity(), LocationListener {
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
-
-    private fun pulseAnimation(view: View) {
-        val anim = ScaleAnimation(
-            1f, 1.1f, 1f, 1.1f,
-            ScaleAnimation.RELATIVE_TO_SELF, 0.5f,
-            ScaleAnimation.RELATIVE_TO_SELF, 0.5f
-        )
-        anim.duration = 1500
-        anim.repeatCount = ScaleAnimation.INFINITE
-        anim.repeatMode = ScaleAnimation.REVERSE
-        view.startAnimation(anim)
-    }
 }
