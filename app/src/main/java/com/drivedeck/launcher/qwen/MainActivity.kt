@@ -23,8 +23,7 @@ import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
 import android.view.animation.ScaleAnimation
-import android.view.View
-import android.view.animation.ScaleAnimationGroup
+import android.view.animation.ScaleAnimation
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -170,7 +169,8 @@ class MainActivity : Activity(), LocationListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val weatherIcon = modernLabel("🌡️", 32f, false, DriveDeckTheme.textPrimary).apply { pulseAnimation(this) }
+        val weatherIcon = modernLabel("🌡️", 32f, false, DriveDeckTheme.textPrimary)
+        pulseAnimation(weatherIcon)
         val weatherInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), 0, 0, 0)
@@ -255,7 +255,7 @@ class MainActivity : Activity(), LocationListener {
             NavStateManager.addListener { instruction, details ->
                 runOnUiThread {
                     root.findViewById<TextView>(navInstruction.id)?.text = instruction
-                    root.findViewById<TextView>(navDetails.id)?.text = details
+                    // navDetails removed to make room for the map
                     // Map is always visible, just update text
                 }
             }
