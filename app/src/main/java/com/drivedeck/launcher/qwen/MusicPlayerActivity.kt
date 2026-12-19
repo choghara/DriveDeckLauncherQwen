@@ -19,6 +19,7 @@ import android.os.IBinder
 import android.os.Looper
 import android.provider.MediaStore
 import android.view.Gravity
+import android.view.View
 import android.view.WindowManager
 import android.widget.ImageView
 import android.widget.LinearLayout
@@ -46,18 +47,17 @@ class MusicPlayerActivity : Activity() {
     private lateinit var btnShuffle: ImageView
     private lateinit var btnRepeat: ImageView
     private lateinit var queueContainer: LinearLayout
-    private lateinit var rootLayout: LinearLayout
+    private var lastTitle = ""
 
     private val connection = object : ServiceConnection {
         override fun onServiceConnected(name: ComponentName?, service: IBinder?) {
-            val binder = service as MusicService.LocalBinder
-            musicService = binder.getService()
+            musicService = (service as MusicService.LocalBinder).getService()
             isBound = true
             if (musicService!!.getTrack() == null && tracks.isNotEmpty()) {
                 musicService!!.setTracks(tracks)
                 musicService!!.playTrack(0)
             }
-            updateUI()
+            refreshNowPlaying()
             startProgressUpdater()
         }
         override fun onServiceDisconnected(name: ComponentName?) { isBound = false }
@@ -67,13 +67,9 @@ class MusicPlayerActivity : Activity() {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
         requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
-        
-        buildUI() // Build empty UI first
-        
-        val intent = Intent(this, MusicService::class.java)
-        startForegroundService(intent)
-        bindService(intent, connection, Context.BIND_AUTO_CREATE)
-        
+        buildUI()
+        startForegroundService(Intent(this, MusicService::class.java))
+        bindService(Intent(this, MusicService::class.java), connection, Context.BIND_AUTO_CREATE)
         checkPermissionsAndLoad()
     }
 
@@ -84,131 +80,140 @@ class MusicPlayerActivity : Activity() {
     }
 
     private fun checkPermissionsAndLoad() {
-        val permission = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
-            Manifest.permission.READ_MEDIA_AUDIO
-        } else {
-            Manifest.permission.READ_EXTERNAL_STORAGE
-        }
-
-        if (checkSelfPermission(permission) != PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(permission), 101)
-        } else {
-            loadTracks()
-        }
+        val perm = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU)
+            Manifest.permission.READ_MEDIA_AUDIO else Manifest.permission.READ_EXTERNAL_STORAGE
+        if (checkSelfPermission(perm) != PackageManager.PERMISSION_GRANTED)
+            requestPermissions(arrayOf(perm), 101)
+        else loadTracks()
     }
 
-    override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
-        super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 101 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            loadTracks()
-        } else {
-            Toast.makeText(this, "Permission denied. Cannot show songs.", Toast.LENGTH_LONG).show()
-        }
+    override fun onRequestPermissionsResult(req: Int, perms: Array<out String>, res: IntArray) {
+        super.onRequestPermissionsResult(req, perms, res)
+        if (req == 101 && res.isNotEmpty() && res[0] == PackageManager.PERMISSION_GRANTED) loadTracks()
+        else Toast.makeText(this, "Permission denied", Toast.LENGTH_SHORT).show()
+    }
+
+    private fun cleanTitle(raw: String): String {
+        var t = raw.replace("_", " ")
+        t = t.replace(Regex("\\(\\d+k\\)"), "")          // strip (256k)
+        t = t.replace(Regex("\\s{2,}"), " ").trim()
+        if (t.isBlank()) t = raw
+        return t
     }
 
     private fun loadTracks() {
-        val trackList = mutableListOf<Track>()
-        val uri: Uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
-        val proj = arrayOf(
-            MediaStore.Audio.Media._ID,
-            MediaStore.Audio.Media.TITLE,
-            MediaStore.Audio.Media.ARTIST,
-            MediaStore.Audio.Media.DATA,
-            MediaStore.Audio.Media.DURATION
-        )
-        // Filter out files shorter than 5 seconds to avoid sound effects
-        val selection = "${MediaStore.Audio.Media.DURATION} > 5000"
-        val cursor: Cursor? = contentResolver.query(uri, proj, selection, null, "${MediaStore.Audio.Media.TITLE} ASC")
-        
-        cursor?.use {
+        val list = mutableListOf<Track>()
+        val uri = MediaStore.Audio.Media.EXTERNAL_CONTENT_URI
+        val proj = arrayOf(MediaStore.Audio.Media._ID, MediaStore.Audio.Media.TITLE,
+            MediaStore.Audio.Media.ARTIST, MediaStore.Audio.Media.DATA, MediaStore.Audio.Media.DURATION)
+        val cur: Cursor? = contentResolver.query(uri, proj,
+            "${MediaStore.Audio.Media.DURATION} > 5000", null, "${MediaStore.Audio.Media.TITLE} ASC")
+        cur?.use {
             while (it.moveToNext()) {
                 val path = it.getString(it.getColumnIndexOrThrow(MediaStore.Audio.Media.DATA))
-                val title = it.getString(it.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE))
-                val artist = it.getString(it.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST))
-                val duration = it.getInt(it.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION))
-                
-                if (File(path).exists()) {
-                    trackList.add(Track(0, title ?: "Unknown", artist ?: "Unknown", path, duration))
-                }
+                if (!File(path).exists()) continue
+                var title = cleanTitle(it.getString(it.getColumnIndexOrThrow(MediaStore.Audio.Media.TITLE)) ?: "Unknown")
+                var artist = it.getString(it.getColumnIndexOrThrow(MediaStore.Audio.Media.ARTIST)) ?: ""
+                if (artist.isBlank() || artist == "<unknown>") artist = "Unknown Artist"
+                list.add(Track(0, title, artist, path, it.getInt(it.getColumnIndexOrThrow(MediaStore.Audio.Media.DURATION))))
             }
         }
-        tracks = trackList
-        
-        // Rebuild UI with tracks
+        tracks = list
         buildUI()
-        
         if (isBound && musicService!!.getTrack() == null && tracks.isNotEmpty()) {
-            musicService!!.setTracks(tracks)
-            musicService!!.playTrack(0)
-            updateUI()
+            musicService!!.setTracks(tracks); musicService!!.playTrack(0); refreshNowPlaying()
         }
     }
 
     private fun buildUI() {
-        if (::rootLayout.isInitialized) rootLayout.removeAllViews()
-        else rootLayout = LinearLayout(this)
-
-        rootLayout.apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            setPadding(dp(24), dp(20), dp(24), dp(20))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(MainActivity.DriveDeckTheme.bgPrimary, Color.parseColor("#0F1115")))
-            layoutParams = LinearLayout.LayoutParams(-1, -1)
+            setPadding(dp(20), dp(16), dp(20), dp(16))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(MainActivity.DriveDeckTheme.bgPrimary, Color.parseColor("#0B1220")))
         }
 
-        // LEFT: QUEUE
-        val queueScroll = ScrollView(this)
-        queueContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(0, 0, dp(16), 0) }
-        
-        queueContainer.addView(TextView(this).apply { 
-            text = "QUEUE (${tracks.size})"; textSize = 18f; setTextColor(MainActivity.DriveDeckTheme.accent)
-            setTypeface(null, Typeface.BOLD); setPadding(0, 0, 0, dp(16)) 
+        // ---- LEFT: QUEUE ----
+        val scroll = ScrollView(this)
+        queueContainer = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        queueContainer.addView(TextView(this).apply {
+            text = "QUEUE  ${tracks.size}"; textSize = 16f; letterSpacing = 0.1f
+            setTextColor(MainActivity.DriveDeckTheme.accent); setTypeface(null, Typeface.BOLD)
+            setPadding(dp(4), 0, 0, dp(12))
         })
-
         if (tracks.isEmpty()) {
-            queueContainer.addView(TextView(this).apply { text = "No music found. Check permissions."; textSize = 16f; setTextColor(MainActivity.DriveDeckTheme.textSecondary) })
+            queueContainer.addView(TextView(this).apply {
+                text = "No music found. Grant storage permission."; textSize = 14f
+                setTextColor(MainActivity.DriveDeckTheme.textSecondary); setPadding(dp(8), dp(8), 0, 0)
+            })
         } else {
-            tracks.forEachIndexed { index, track ->
-                val item = LinearLayout(this).apply {
+            tracks.forEachIndexed { i, tr ->
+                val row = LinearLayout(this).apply {
                     orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-                    setPadding(dp(16), dp(12), dp(16), dp(12))
-                    background = GradientDrawable().apply { setColor(MainActivity.DriveDeckTheme.bgSurface); cornerRadius = dp(12).toFloat() }
-                    setOnClickListener { musicService?.playTrack(index) }
+                    setPadding(dp(14), dp(10), dp(14), dp(10))
+                    background = GradientDrawable().apply {
+                        setColor(MainActivity.DriveDeckTheme.bgSurface); cornerRadius = dp(14).toFloat()
+                        setStroke(dp(1), Color.argb(20, 255, 255, 255))
+                    }
+                    setOnClickListener { musicService?.playTrack(i); refreshNowPlaying() }
                 }
-                item.addView(TextView(this).apply { text = "${index + 1}"; textSize = 14f; setTextColor(MainActivity.DriveDeckTheme.textSecondary); setPadding(0, 0, dp(16), 0) })
-                val textCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -1, 1f) }
-                textCol.addView(TextView(this).apply { text = track.title; textSize = 16f; setTextColor(MainActivity.DriveDeckTheme.textPrimary); setTypeface(null, Typeface.BOLD) })
-                textCol.addView(TextView(this).apply { text = track.artist; textSize = 12f; setTextColor(MainActivity.DriveDeckTheme.textSecondary) })
-                item.addView(textCol)
-                queueContainer.addView(item, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
+                row.addView(TextView(this).apply {
+                    text = "${i + 1}"; textSize = 13f; setTextColor(MainActivity.DriveDeckTheme.textSecondary)
+                    setPadding(0, 0, dp(12), 0)
+                })
+                val col = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; layoutParams = LinearLayout.LayoutParams(0, -1, 1f) }
+                col.addView(TextView(this).apply {
+                    text = tr.title; textSize = 15f; maxLines = 1; ellipsize = android.text.TextUtils.TruncateAt.END
+                    setTextColor(MainActivity.DriveDeckTheme.textPrimary); setTypeface(null, Typeface.BOLD)
+                })
+                col.addView(TextView(this).apply {
+                    text = tr.artist; textSize = 11f; maxLines = 1; setTextColor(MainActivity.DriveDeckTheme.textSecondary)
+                })
+                row.addView(col)
+                queueContainer.addView(row, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(8) })
             }
         }
-        queueScroll.addView(queueContainer)
-        rootLayout.addView(queueScroll, LinearLayout.LayoutParams(0, -1, 0.4f))
+        scroll.addView(queueContainer)
+        root.addView(scroll, LinearLayout.LayoutParams(0, -1, 0.42f))
 
-        // RIGHT: PLAYER
-        val playerPanel = LinearLayout(this).apply {
+        // ---- RIGHT: PLAYER ----
+        val panel = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER
-            background = GradientDrawable().apply { setColor(MainActivity.DriveDeckTheme.bgSurface); cornerRadius = dp(24).toFloat() }
-            setPadding(dp(32), dp(32), dp(32), dp(32))
-            layoutParams = LinearLayout.LayoutParams(0, -1, 0.6f).apply { marginStart = dp(16) }
+            setPadding(dp(24), dp(20), dp(24), dp(20))
+            background = GradientDrawable().apply {
+                setColor(MainActivity.DriveDeckTheme.bgSurface); cornerRadius = dp(28).toFloat()
+                setStroke(dp(1), Color.argb(40, 96, 165, 250))
+            }
+            layoutParams = LinearLayout.LayoutParams(0, -1, 0.58f).apply { marginStart = dp(16) }
         }
 
+        // glowing album disc
         albumArt = ImageView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(200), dp(200)).apply { gravity = Gravity.CENTER; bottomMargin = dp(24) }
-            scaleType = ImageView.ScaleType.CENTER_CROP
-            background = GradientDrawable().apply { setColor(MainActivity.DriveDeckTheme.bgSurfaceElevated); cornerRadius = dp(16).toFloat() }
+            layoutParams = LinearLayout.LayoutParams(dp(150), dp(150)).apply { bottomMargin = dp(16) }
+            scaleType = ImageView.ScaleType.CENTER_INSIDE; setPadding(dp(28), dp(28), dp(28), dp(28))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(MainActivity.DriveDeckTheme.bgSurfaceElevated)
+                setStroke(dp(2), MainActivity.DriveDeckTheme.accent)
+            }
             setImageResource(R.drawable.ic_music)
+            setColorFilter(MainActivity.DriveDeckTheme.accent)
         }
-        playerPanel.addView(albumArt)
+        panel.addView(albumArt)
 
-        trackTitle = TextView(this).apply { text = "Select a track"; textSize = 24f; setTextColor(MainActivity.DriveDeckTheme.textPrimary); setTypeface(null, Typeface.BOLD); gravity = Gravity.CENTER }
-        playerPanel.addView(trackTitle)
-        
-        trackArtist = TextView(this).apply { text = ""; textSize = 16f; setTextColor(MainActivity.DriveDeckTheme.textSecondary); gravity = Gravity.CENTER; setPadding(0, dp(8), 0, dp(24)) }
-        playerPanel.addView(trackArtist)
+        trackTitle = TextView(this).apply {
+            text = "Select a track"; textSize = 22f; gravity = Gravity.CENTER; maxLines = 1
+            ellipsize = android.text.TextUtils.TruncateAt.END
+            setTextColor(MainActivity.DriveDeckTheme.textPrimary); setTypeface(null, Typeface.BOLD)
+        }
+        panel.addView(trackTitle)
+        trackArtist = TextView(this).apply {
+            text = ""; textSize = 14f; gravity = Gravity.CENTER
+            setTextColor(MainActivity.DriveDeckTheme.textSecondary)
+        }
+        panel.addView(trackArtist, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4); bottomMargin = dp(16) })
 
         seekBar = SeekBar(this).apply {
-            layoutParams = LinearLayout.LayoutParams(-1, -2)
             progressTintList = android.content.res.ColorStateList.valueOf(MainActivity.DriveDeckTheme.accent)
             setOnSeekBarChangeListener(object : SeekBar.OnSeekBarChangeListener {
                 override fun onProgressChanged(s: SeekBar?, p: Int, f: Boolean) { if (f) musicService?.seekTo(p) }
@@ -216,59 +221,54 @@ class MusicPlayerActivity : Activity() {
                 override fun onStopTrackingTouch(s: SeekBar?) {}
             })
         }
-        playerPanel.addView(seekBar)
+        panel.addView(seekBar)
 
-        val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) } }
-        currentTime = TextView(this).apply { text = "0:00"; textSize = 12f; setTextColor(MainActivity.DriveDeckTheme.textSecondary) }
-        totalTime = TextView(this).apply { text = "0:00"; textSize = 12f; setTextColor(MainActivity.DriveDeckTheme.textSecondary); gravity = Gravity.END }
+        val timeRow = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        currentTime = TextView(this).apply { text = "0:00"; textSize = 11f; setTextColor(MainActivity.DriveDeckTheme.textSecondary) }
+        totalTime = TextView(this).apply { text = "0:00"; textSize = 11f; setTextColor(MainActivity.DriveDeckTheme.textSecondary) }
         timeRow.addView(currentTime)
-        timeRow.addView(TextView(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
+        timeRow.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
         timeRow.addView(totalTime)
-        playerPanel.addView(timeRow)
+        panel.addView(timeRow, LinearLayout.LayoutParams(-1, -2).apply { bottomMargin = dp(12) })
 
-        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER; layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(32) } }
-        
-        btnShuffle = iconBtn(R.drawable.ic_shuffle, 48) { musicService?.let { it.isShuffle = !it.isShuffle; updateBtnStates() } }
-        btnRepeat = iconBtn(R.drawable.ic_repeat, 48) { musicService?.let { it.repeatMode = (it.repeatMode + 1) % 3; updateBtnStates() } }
-        
+        val controls = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER }
+        btnShuffle = circleBtn(R.drawable.ic_shuffle, 44) { musicService?.let { it.isShuffle = !it.isShuffle; refreshNowPlaying() } }
+        btnRepeat = circleBtn(R.drawable.ic_repeat, 44) { musicService?.let { it.repeatMode = (it.repeatMode + 1) % 3; refreshNowPlaying() } }
         controls.addView(btnShuffle)
-        controls.addView(iconBtn(R.drawable.ic_prev, 56) { musicService?.playPrev() })
-        btnPlayPause = iconBtn(R.drawable.ic_play, 72) { musicService?.togglePlayPause() }
+        controls.addView(circleBtn(R.drawable.ic_prev, 52) { musicService?.playPrev(); refreshNowPlaying() })
+        btnPlayPause = circleBtn(R.drawable.ic_play, 64) { musicService?.togglePlayPause(); refreshNowPlaying() }
         controls.addView(btnPlayPause)
-        controls.addView(iconBtn(R.drawable.ic_next, 56) { musicService?.playNext() })
+        controls.addView(circleBtn(R.drawable.ic_next, 52) { musicService?.playNext(); refreshNowPlaying() })
         controls.addView(btnRepeat)
-        playerPanel.addView(controls)
+        panel.addView(controls)
 
-        rootLayout.addView(playerPanel)
-        setContentView(rootLayout)
+        root.addView(panel)
+        setContentView(root)
     }
 
-    private fun iconBtn(res: Int, size: Int, action: () -> Unit): ImageView {
+    private fun circleBtn(res: Int, size: Int, action: () -> Unit): ImageView {
         return ImageView(this).apply {
             setImageResource(res)
-            layoutParams = LinearLayout.LayoutParams(size, size).apply { marginStart = dp(12); marginEnd = dp(12) }
+            layoutParams = LinearLayout.LayoutParams(size, size).apply { marginStart = dp(10); marginEnd = dp(10) }
+            setPadding((size * 0.22f).toInt(), (size * 0.22f).toInt(), (size * 0.22f).toInt(), (size * 0.22f).toInt())
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL; setColor(MainActivity.DriveDeckTheme.accentDim)
+                setStroke(dp(1), Color.argb(60, 96, 165, 250))
+            }
             setColorFilter(MainActivity.DriveDeckTheme.accent)
-            isClickable = true
-            setOnClickListener { action() }
+            isClickable = true; setOnClickListener { action() }
         }
     }
 
-    private fun updateUI() {
-        musicService?.getTrack()?.let { track ->
-            trackTitle.text = track.title
-            trackArtist.text = track.artist
-            seekBar.max = musicService!!.getDur()
-            totalTime.text = formatTime(musicService!!.getDur())
-            updateBtnStates()
-        }
-    }
-
-    private fun updateBtnStates() {
-        musicService?.let {
-            btnPlayPause.setImageResource(if (it.getPlaying()) R.drawable.ic_pause else R.drawable.ic_play)
-            btnShuffle.setColorFilter(if (it.isShuffle) MainActivity.DriveDeckTheme.accent else MainActivity.DriveDeckTheme.textSecondary)
-            btnRepeat.setColorFilter(if (it.repeatMode > 0) MainActivity.DriveDeckTheme.accent else MainActivity.DriveDeckTheme.textSecondary)
-        }
+    // refreshes title/artist/controls — called on EVERY progress tick so track changes always show
+    private fun refreshNowPlaying() {
+        val t = musicService?.getTrack() ?: return
+        if (t.title != lastTitle) { lastTitle = t.title; trackTitle.text = t.title; trackArtist.text = t.artist }
+        seekBar.max = musicService!!.getDur()
+        totalTime.text = fmt(musicService!!.getDur())
+        btnPlayPause.setImageResource(if (musicService!!.getPlaying()) R.drawable.ic_pause else R.drawable.ic_play)
+        btnShuffle.setColorFilter(if (musicService!!.isShuffle) MainActivity.DriveDeckTheme.accent else MainActivity.DriveDeckTheme.textSecondary)
+        btnRepeat.setColorFilter(if (musicService!!.repeatMode > 0) MainActivity.DriveDeckTheme.accent else MainActivity.DriveDeckTheme.textSecondary)
     }
 
     private fun startProgressUpdater() {
@@ -276,16 +276,14 @@ class MusicPlayerActivity : Activity() {
             override fun run() {
                 if (isBound) {
                     seekBar.progress = musicService!!.getPos()
-                    currentTime.text = formatTime(musicService!!.getPos())
+                    currentTime.text = fmt(musicService!!.getPos())
+                    refreshNowPlaying()   // <-- keeps the name in sync on auto-advance
                 }
-                handler.postDelayed(this, 1000)
+                handler.postDelayed(this, 800)
             }
         })
     }
 
-    private fun dp(v: Int): Int = (v * resources.displayMetrics.density).toInt()
-    private fun formatTime(ms: Int): String {
-        val m = ms / 1000 / 60; val s = ms / 1000 % 60
-        return String.format(Locale.getDefault(), "%d:%02d", m, s)
-    }
+    private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
+    private fun fmt(ms: Int) = String.format(Locale.getDefault(), "%d:%02d", ms / 60000, ms / 1000 % 60)
 }

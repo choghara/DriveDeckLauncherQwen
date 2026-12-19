@@ -32,6 +32,7 @@ class MapWebView(context: Context) : WebView(context) {
                     body { margin: 0; padding: 0; background: #0F172A; }
                     #map { width: 100vw; height: 100vh; }
                     .leaflet-control-attribution { display: none; }
+                    .dark-tiles { filter: invert(1) hue-rotate(180deg) saturate(0.7) brightness(0.92); }
                 </style>
             </head>
             <body>
@@ -39,7 +40,7 @@ class MapWebView(context: Context) : WebView(context) {
                 <script>
                     var map = L.map('map', { zoomControl: false, attributionControl: false }).setView([$lat, $lon], 13);
                     L.tileLayer('https://basemaps.cartocdn.com/rastertiles/voyager/{z}/{x}/{y}.png?key=cb1_5sog_1_b0da11d743f1d81c096fa6dc', {
-                        maxZoom: 19
+                        maxZoom: 19, className: 'dark-tiles'
                     }).addTo(map);
                     L.marker([$lat, $lon]).addTo(map);
                     window.updateMap = function(lat, lon) {

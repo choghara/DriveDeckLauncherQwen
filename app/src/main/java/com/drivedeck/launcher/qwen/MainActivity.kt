@@ -151,7 +151,7 @@ class MainActivity : Activity(), LocationListener {
             setPadding(dp(20), dp(20), dp(20), dp(20))
         }
         speedCard.addView(modernLabel("CURRENT SPEED", 11f, true, DriveDeckTheme.accent))
-        val speedValue = modernLabel("--", 56f, true, DriveDeckTheme.textPrimary).apply {
+        val speedValue = modernLabel("--", 44f, true, DriveDeckTheme.textPrimary).apply {
             id = View.generateViewId()
             tag = "speedValue"
             setPadding(0, 0, 0, dp(8)) // Fix bottom clipping
@@ -177,7 +177,7 @@ class MainActivity : Activity(), LocationListener {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), 0, 0, 0)
         }
-        weatherInfo.addView(modernLabel("LOCAL WEATHER", 11f, true, DriveDeckTheme.textSecondary))
+        weatherInfo.addView(modernLabel("WEATHER", 11f, true, DriveDeckTheme.textSecondary))
         val weatherValue = modernLabel("Waiting for GPS…", 18f, true, DriveDeckTheme.textPrimary).apply {
             id = View.generateViewId()
             tag = "weatherValue"
@@ -431,7 +431,7 @@ class MainActivity : Activity(), LocationListener {
                 val geocoder = Geocoder(this, java.util.Locale.getDefault())
                 val addresses = geocoder.getFromLocation(location.latitude, location.longitude, 1)
                 if (addresses != null && addresses.isNotEmpty()) {
-                    val city = "${addresses[0].locality ?: ""} ${addresses[0].subAdminArea ?: addresses[0].adminArea ?: ""}".trim()
+                    val city = buildCityName(addresses[0])
                     runOnUiThread {
                         window.decorView.findViewWithTag<TextView>("weatherCity")?.text = city
                     }
@@ -542,6 +542,12 @@ class MainActivity : Activity(), LocationListener {
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    private fun buildCityName(a: android.location.Address): String {
+        val parts = listOf(a.locality, a.subAdminArea, a.adminArea)
+            .filterNotNull().map { it.trim() }.filter { it.isNotBlank() }.distinct()
+        return parts.joinToString(", ").ifBlank { "Current Location" }
+    }
 
     private fun iconButton(iconRes: Int, label: String, action: () -> Unit): LinearLayout {
         return LinearLayout(this).apply {
