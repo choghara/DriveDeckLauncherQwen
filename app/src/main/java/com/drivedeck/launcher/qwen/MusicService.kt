@@ -8,41 +8,35 @@ import android.media.MediaPlayer
 import android.os.Binder
 import android.os.Build
 import android.os.IBinder
-import android.provider.MediaStore
 import androidx.core.app.NotificationCompat
 
 class MusicService : Service() {
 
     private var mediaPlayer: MediaPlayer? = null
-    private var tracks: List<MainActivity.Track> = emptyList()
+    private var tracks: List<Track> = emptyList()
     private var currentIndex = 0
-    var isPlaying = false
-        private set
+    private var _isPlaying = false
     var isShuffle = false
-    var repeatMode = 0 // 0: No repeat, 1: Repeat all, 2: Repeat one
+    var repeatMode = 0
 
     private val binder = LocalBinder()
-
-    inner class LocalBinder : Binder() {
-        fun getService(): MusicService = this@MusicService
-    }
-
+    inner class LocalBinder : Binder() { fun getService(): MusicService = this@MusicService }
     override fun onBind(intent: Intent): IBinder = binder
 
     override fun onCreate() {
         super.onCreate()
-        createNotificationChannel()
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+            val channel = NotificationChannel("MUSIC_CHANNEL", "Music", NotificationManager.IMPORTANCE_LOW)
+            (getSystemService(NOTIFICATION_SERVICE) as NotificationManager).createNotificationChannel(channel)
+        }
     }
 
-    fun setTracks(newTracks: List<MainActivity.Track>) {
-        tracks = newTracks
-    }
+    fun setTracks(newTracks: List<Track>) { tracks = newTracks }
 
     fun playTrack(index: Int) {
         if (tracks.isEmpty() || index < 0 || index >= tracks.size) return
         currentIndex = index
         val track = tracks[currentIndex]
-        
         mediaPlayer?.release()
         mediaPlayer = MediaPlayer().apply {
             setDataSource(track.path)
@@ -53,63 +47,36 @@ class MusicService : Service() {
                     0 -> if (currentIndex < tracks.size - 1) playNext() else stopSelf()
                 }
             }
-            prepare()
-            start()
-            isPlaying = true
+            prepare(); start(); _isPlaying = true
         }
-        startForeground(1, buildNotification(track))
+        startForeground(1, NotificationCompat.Builder(this@MusicService, "MUSIC_CHANNEL")
+            .setContentTitle(track.title).setContentText(track.artist)
+            .setSmallIcon(android.R.drawable.ic_media_play).setOngoing(true).build())
     }
 
     fun togglePlayPause() {
         mediaPlayer?.let {
-            if (it.isPlaying) { it.pause(); isPlaying = false } 
-            else { it.start(); isPlaying = true }
+            if (it.isPlaying) { it.pause(); _isPlaying = false } else { it.start(); _isPlaying = true }
         }
-        updateNotification()
     }
 
     fun playNext() {
         if (tracks.isEmpty()) return
-        val nextIndex = if (isShuffle) (0 until tracks.size).random() else (currentIndex + 1) % tracks.size
-        playTrack(nextIndex)
+        playNextIndex(if (isShuffle) (0 until tracks.size).random() else (currentIndex + 1) % tracks.size)
     }
 
     fun playPrev() {
         if (tracks.isEmpty()) return
-        mediaPlayer?.let {
-            if (it.currentPosition > 3000) { it.seekTo(0); return }
-        }
-        val prevIndex = if (isShuffle) (0 until tracks.size).random() else if (currentIndex == 0) tracks.size - 1 else currentIndex - 1
-        playTrack(prevIndex)
+        mediaPlayer?.let { if (it.currentPosition > 3000) { it.seekTo(0); return } }
+        playPrevIndex(if (isShuffle) (0 until tracks.size).random() else if (currentIndex == 0) tracks.size - 1 else currentIndex - 1)
     }
+    
+    private fun playNextIndex(i: Int) { currentIndex = i; playTrack(i) }
+    private fun playPrevIndex(i: Int) { currentIndex = i; playTrack(i) }
 
-    fun seekTo(position: Int) { mediaPlayer?.seekTo(position) }
-    fun getCurrentPosition(): Int = mediaPlayer?.currentPosition ?: 0
-    fun getDuration(): Int = mediaPlayer?.duration ?: 0
-    fun getCurrentTrack(): MainActivity.Track? = if (tracks.isNotEmpty()) tracks[currentIndex] else null
-
-    private fun createNotificationChannel() {
-        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
-            val channel = NotificationChannel("MUSIC_CHANNEL", "Music Playback", NotificationManager.IMPORTANCE_LOW)
-            val manager = getSystemService(NotificationManager::class.java)
-            manager?.createNotificationChannel(channel)
-        }
-    }
-
-    private fun buildNotification(track: MainActivity.Track): android.app.Notification {
-        val playPauseAction = if (isPlaying) "Pause" else "Play"
-        return NotificationCompat.Builder(this, "MUSIC_CHANNEL")
-            .setContentTitle(track.title)
-            .setContentText(track.artist)
-            .setSmallIcon(android.R.drawable.ic_media_play)
-            .setOngoing(isPlaying)
-            .build()
-    }
-
-    private fun updateNotification() {
-        getCurrentTrack()?.let {
-            val manager = getSystemService(NOTIFICATION_SERVICE) as NotificationManager
-            manager.notify(1, buildNotification(it))
-        }
-    }
+    fun seekTo(pos: Int) { mediaPlayer?.seekTo(pos) }
+    fun getPos(): Int = mediaPlayer?.currentPosition ?: 0
+    fun getDur(): Int = mediaPlayer?.duration ?: 0
+    fun getTrack(): Track? = if (tracks.isNotEmpty()) tracks[currentIndex] else null
+    fun getPlaying(): Boolean = _isPlaying
 }
