@@ -11,6 +11,7 @@ import android.graphics.drawable.GradientDrawable
 import android.location.Location
 import android.location.LocationListener
 import android.location.LocationManager
+import android.location.Geocoder
 import android.media.AudioManager
 import android.net.Uri
 import android.os.Bundle
@@ -21,7 +22,9 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
-import android.view.ViewGroup
+import android.view.animation.ScaleAnimation
+import android.view.View
+import android.view.animation.ScaleAnimationGroup
 import android.view.WindowManager
 import android.widget.Button
 import android.widget.LinearLayout
@@ -58,14 +61,14 @@ class MainActivity : Activity(), LocationListener {
     }
 
             object DriveDeckTheme {
-        val bgPrimary = Color.parseColor("#0B0C10")
-        val bgSurface = Color.parseColor("#1A1D24")
-        val bgSurfaceElevated = Color.parseColor("#252A33")
-        val accent = Color.parseColor("#00E5FF")
-        val accentDim = Color.parseColor("#1A3A4A")
-        val textPrimary = Color.parseColor("#FFFFFF")
+        val bgPrimary = Color.parseColor("#0F172A") // Deep metallic slate
+        val bgSurface = Color.parseColor("#1E293B") // Lighter slate
+        val bgSurfaceElevated = Color.parseColor("#334155")
+        val accent = Color.parseColor("#60A5FA") // Premium bright blue
+        val accentDim = Color.parseColor("#1E3A8A") // Dark metallic blue
+        val textPrimary = Color.parseColor("#F8FAFC") // Silver white
         val textSecondary = Color.parseColor("#94A3B8")
-        val textWarning = Color.parseColor("#FFB300")
+        val textWarning = Color.parseColor("#FBBF24")
         val radiusLarge = 24f
         val radiusMedium = 16f
         val radiusSmall = 12f
@@ -151,6 +154,7 @@ class MainActivity : Activity(), LocationListener {
         val speedValue = modernLabel("--", 56f, true, DriveDeckTheme.textPrimary).apply {
             id = View.generateViewId()
             tag = "speedValue"
+            setPadding(0, 0, 0, dp(8)) // Fix bottom clipping
         }
         speedCard.addView(speedValue)
         speedCard.addView(modernLabel("km/h", 14f, false, DriveDeckTheme.textSecondary))
@@ -166,7 +170,7 @@ class MainActivity : Activity(), LocationListener {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
         }
-        val weatherIcon = modernLabel("🌡️", 32f, false, DriveDeckTheme.textPrimary)
+        val weatherIcon = modernLabel("🌡️", 32f, false, DriveDeckTheme.textPrimary).apply { pulseAnimation(this) }
         val weatherInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), 0, 0, 0)
@@ -176,7 +180,12 @@ class MainActivity : Activity(), LocationListener {
             id = View.generateViewId()
             tag = "weatherValue"
         }
+        val weatherCity = modernLabel("", 12f, false, DriveDeckTheme.textSecondary).apply {
+            id = View.generateViewId()
+            tag = "weatherCity"
+        }
         weatherInfo.addView(weatherValue)
+        weatherInfo.addView(weatherCity, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(4) })
         weatherCard.addView(weatherIcon)
         weatherCard.addView(weatherInfo, LinearLayout.LayoutParams(0, -1, 1f))
         leftCol.addView(weatherCard, LinearLayout.LayoutParams(-1, 0, 0.9f))
@@ -186,28 +195,22 @@ class MainActivity : Activity(), LocationListener {
         val rightCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
 
         val navCard = modernCard(DriveDeckTheme.accentDim).apply {
-            gravity = Gravity.CENTER
-            setPadding(dp(24), dp(24), dp(24), dp(24))
             background = GradientDrawable().apply {
                 setColor(DriveDeckTheme.accentDim)
-                cornerRadius = dp(DriveDeckTheme.radiusLarge)
-                setStroke(dp(2), DriveDeckTheme.accent)
+                cornerRadius = dp(DriveDeckTheme.radiusLarge).toFloat()
+                setStroke(dp(1), DriveDeckTheme.accent)
             }
         }
-        navCard.addView(modernLabel("NAVIGATION", 11f, true, DriveDeckTheme.accent))
-
-        val navInstruction = modernLabel("No active route", 22f, true, DriveDeckTheme.textPrimary).apply {
+        
+        val mapWebView = MapWebView(this)
+        navCard.addView(mapWebView, LinearLayout.LayoutParams(-1, 0, 1f))
+        
+        val navInstruction = modernLabel("No active route", 16f, true, DriveDeckTheme.textPrimary).apply {
             gravity = Gravity.CENTER
             id = View.generateViewId()
-            setLineSpacing(dp(4).toFloat(), 1f)
+            setPadding(0, dp(12), 0, dp(12))
         }
-        navCard.addView(navInstruction, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) })
-
-        val navDetails = modernLabel("Tap to open maps", 14f, false, DriveDeckTheme.textSecondary).apply {
-            gravity = Gravity.CENTER
-            id = View.generateViewId()
-        }
-        navCard.addView(navDetails, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(6) })
+        navCard.addView(navInstruction, LinearLayout.LayoutParams(-1, -2))
 
         val navPermBtn = Button(this).apply {
             text = "ENABLE TRACKING"
@@ -219,7 +222,7 @@ class MainActivity : Activity(), LocationListener {
             setPadding(dp(24), dp(10), dp(24), dp(10))
             setOnClickListener { requestNavPermission() }
         }
-        navCard.addView(navPermBtn, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(16) })
+        navCard.addView(navPermBtn, LinearLayout.LayoutParams(-2, -2).apply { topMargin = dp(8), bottomMargin = dp(12), gravity = Gravity.CENTER })
 
         rightCol.addView(navCard, LinearLayout.LayoutParams(-1, -1))
         body.addView(rightCol, LinearLayout.LayoutParams(0, -1, 1.2f))
@@ -253,9 +256,7 @@ class MainActivity : Activity(), LocationListener {
                 runOnUiThread {
                     root.findViewById<TextView>(navInstruction.id)?.text = instruction
                     root.findViewById<TextView>(navDetails.id)?.text = details
-                    if (instruction != "No active navigation") {
-                        navPermBtn.visibility = View.GONE
-                    }
+                    // Map is always visible, just update text
                 }
             }
             navListenerRegistered = true
@@ -419,6 +420,20 @@ class MainActivity : Activity(), LocationListener {
             lastWeatherFetch = now
             fetchWeather(location.latitude, location.longitude)
         }
+        
+        // Fetch city name
+        io.execute {
+            try {
+                val geocoder = Geocoder(this, java.util.Locale.getDefault())
+                val addresses = geocoder.getFromLocation(location.latitude, location.longitude, 1)
+                if (addresses != null && addresses.isNotEmpty()) {
+                    val city = addresses[0].locality ?: addresses[0].adminArea ?: "Current Location"
+                    runOnUiThread {
+                        window.decorView.findViewWithTag<TextView>("weatherCity")?.text = city
+                    }
+                }
+            } catch (_: Exception) {}
+        }
     }
 
     @Deprecated("Deprecated by Android")
@@ -521,4 +536,16 @@ class MainActivity : Activity(), LocationListener {
     }
 
     private fun toast(message: String) = Toast.makeText(this, message, Toast.LENGTH_SHORT).show()
+
+    private fun pulseAnimation(view: View) {
+        val anim = ScaleAnimation(
+            1f, 1.1f, 1f, 1.1f,
+            ScaleAnimation.RELATIVE_TO_SELF, 0.5f,
+            ScaleAnimation.RELATIVE_TO_SELF, 0.5f
+        )
+        anim.duration = 1500
+        anim.repeatCount = ScaleAnimation.INFINITE
+        anim.repeatMode = ScaleAnimation.REVERSE
+        view.startAnimation(anim)
+    }
 }
