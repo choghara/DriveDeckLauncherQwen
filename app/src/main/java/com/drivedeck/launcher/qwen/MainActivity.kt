@@ -212,56 +212,6 @@ class MainActivity : Activity(), LocationListener {
         }
     }
 
-    private fun glassDockBtn(iconRes: Int, label: String, action: () -> Unit): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(10), dp(12), dp(10), dp(12))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(22).toFloat()
-                setColor(Color.argb(40, 30, 41, 59))
-                setStroke(dp(1), Color.argb(50, 96, 165, 250))
-            }
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { action() }
-
-            val iconView = ImageView(this@MainActivity).apply {
-                setImageResource(iconRes)
-                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { bottomMargin = dp(4) }
-                setColorFilter(DriveDeckTheme.accent)
-            }
-            addView(iconView)
-            addView(modernLabel(label, 10f, true, DriveDeckTheme.textSecondary),
-                LinearLayout.LayoutParams(-2, -2))
-        }
-    }
-
-    private fun glassDockBtn(iconRes: Int, label: String, action: () -> Unit): LinearLayout {
-        return LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setPadding(dp(10), dp(12), dp(10), dp(12))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(22).toFloat()
-                setColor(Color.argb(40, 30, 41, 59))
-                setStroke(dp(1), Color.argb(50, 96, 165, 250))
-            }
-            isClickable = true
-            isFocusable = true
-            setOnClickListener { action() }
-
-            val iconView = ImageView(this@MainActivity).apply {
-                setImageResource(iconRes)
-                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { bottomMargin = dp(4) }
-                setColorFilter(DriveDeckTheme.accent)
-            }
-            addView(iconView)
-            addView(modernLabel(label, 10f, true, DriveDeckTheme.textSecondary),
-                LinearLayout.LayoutParams(-2, -2))
-        }
-    }
-
     private fun showApps() {
         showingApps = true
         stopGps()
@@ -592,6 +542,31 @@ class MainActivity : Activity(), LocationListener {
             }
             isClickable = true
             isFocusable = true
+        }
+    }
+
+    private fun glassDockBtn(iconRes: Int, label: String, action: () -> Unit): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            setPadding(dp(10), dp(12), dp(10), dp(12))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(22).toFloat()
+                setColor(Color.argb(40, 30, 41, 59))
+                setStroke(dp(1), Color.argb(50, 96, 165, 250))
+            }
+            isClickable = true
+            isFocusable = true
+            setOnClickListener { action() }
+
+            val iconView = ImageView(this@MainActivity).apply {
+                setImageResource(iconRes)
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { bottomMargin = dp(4) }
+                setColorFilter(DriveDeckTheme.accent)
+            }
+            addView(iconView)
+            addView(modernLabel(label, 10f, true, DriveDeckTheme.textSecondary),
+                LinearLayout.LayoutParams(-2, -2))
         }
     }
 }

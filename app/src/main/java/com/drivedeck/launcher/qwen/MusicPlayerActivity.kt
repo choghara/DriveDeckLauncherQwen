@@ -284,25 +284,6 @@ class MusicPlayerActivity : Activity() {
         })
     }
 
-
-    private var visualizer: Visualizer? = null
-
-    private fun setupVisualizer() {
-        if (android.Manifest.permission.RECORD_AUDIO.let { checkSelfPermission(it) } != android.content.pm.PackageManager.PERMISSION_GRANTED) {
-            requestPermissions(arrayOf(android.Manifest.permission.RECORD_AUDIO), 102)
-            return
-        }
-        visualizer = Visualizer(0) // 0 = global audio output
-        visualizer?.captureSize = Visualizer.getCaptureSizeRange()[1]
-        visualizer?.setDataCaptureListener(object : Visualizer.OnDataCaptureListener {
-            override fun onWaveFormDataCapture(visualizer: Visualizer?, waveform: ByteArray?, samplingRate: Int) {}
-            override fun onFftDataCapture(visualizer: Visualizer?, fft: ByteArray?, samplingRate: Int) {
-                // Draw spectrum here (simplified for now)
-            }
-        }, Visualizer.getMaxCaptureRate() / 2, false, true)
-        visualizer?.enabled = true
-    }
-
     private fun dp(v: Int) = (v * resources.displayMetrics.density).toInt()
     private fun fmt(ms: Int) = String.format(Locale.getDefault(), "%d:%02d", ms / 60000, ms / 1000 % 60)
 }

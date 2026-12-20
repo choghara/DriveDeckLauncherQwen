@@ -38,7 +38,7 @@ class AnalogClockView @JvmOverloads constructor(
         secondHandPaint.strokeWidth = 4f
         centerPaint.style = Paint.Style.FILL
         timeTextPaint.textAlign = Paint.Align.CENTER
-        timeTextPaint.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
+        timeTextPaint.typeface = Typeface.MONOSPACE
     }
 
     override fun onDraw(canvas: Canvas) {
@@ -50,7 +50,7 @@ class AnalogClockView @JvmOverloads constructor(
         val cy = h / 2f
         val radius = minOf(w, h) / 2f - 20f
 
-        // Glass face with subtle gradient
+        // Glass face
         val faceShader = LinearGradient(cx, cy - radius, cx, cy + radius,
             intArrayOf(Color.argb(60, 30, 41, 59), Color.argb(30, 15, 23, 42)),
             null, Shader.TileMode.CLAMP)
@@ -78,15 +78,13 @@ class AnalogClockView @JvmOverloads constructor(
         val minute = cal.get(Calendar.MINUTE)
         val second = cal.get(Calendar.SECOND)
 
-        // Hour hand
+        // Hands
         val hourAngle = Math.toRadians(((hour + minute / 60f) * 30 - 90).toDouble())
         drawHand(canvas, cx, cy, hourAngle, radius * 0.5f, hourHandPaint)
 
-        // Minute hand
         val minAngle = Math.toRadians(((minute + second / 60f) * 6 - 90).toDouble())
         drawHand(canvas, cx, cy, minAngle, radius * 0.75f, minuteHandPaint)
 
-        // Second hand (accent color)
         secondHandPaint.color = Color.parseColor("#FBBF24")
         val secAngle = Math.toRadians((second * 6 - 90).toDouble())
         drawHand(canvas, cx, cy, secAngle, radius * 0.85f, secondHandPaint)
@@ -96,19 +94,12 @@ class AnalogClockView @JvmOverloads constructor(
         canvas.drawCircle(cx, cy, 8f, centerPaint)
         centerPaint.color = Color.WHITE
         canvas.drawCircle(cx, cy, 3f, centerPaint)
-        
+
         // Digital time in center (scientific calculator style)
-        timeTextPaint.typeface = Typeface.MONOSPACE
         timeTextPaint.color = Color.parseColor("#60A5FA")
         timeTextPaint.textSize = radius * 0.22f
         val timeStr = String.format("%02d:%02d:%02d", hour, minute, second)
         canvas.drawText(timeStr, cx, cy + radius * 0.35f, timeTextPaint)
-
-        // Digital time at bottom of clock face
-        timeTextPaint.color = Color.argb(180, 248, 250, 252)
-        timeTextPaint.textSize = radius * 0.18f
-        val timeStr = String.format("%02d:%02d", hour.coerceAtLeast(1).let { if (hour == 0) 12 else hour }, minute)
-        canvas.drawText(timeStr, cx, cy + radius * 0.45f, timeTextPaint)
     }
 
     private fun drawHand(canvas: Canvas, cx: Float, cy: Float, angle: Double, length: Float, paint: Paint) {
