@@ -6,6 +6,7 @@ import android.content.Intent
 import android.content.pm.PackageManager
 import android.content.pm.ResolveInfo
 import android.graphics.Color
+import android.graphics.RadialGradient
 import android.graphics.Typeface
 import android.graphics.drawable.GradientDrawable
 import android.location.Location
@@ -28,6 +29,7 @@ import android.widget.ImageView
 import android.view.animation.ScaleAnimation
 import android.view.WindowManager
 import android.widget.Button
+import android.widget.FrameLayout
 import android.widget.LinearLayout
 import android.widget.TextView
 import android.widget.Toast
@@ -114,104 +116,126 @@ class MainActivity : Activity(), LocationListener {
         showingApps = false
         locationStarted = false
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
+        val root = FrameLayout(this).apply {
             setPadding(dp(20), dp(16), dp(20), dp(16))
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
                 intArrayOf(DriveDeckTheme.bgPrimary, Color.parseColor("#0B1220")))
         }
 
-        // TOP STATUS BAR
-        val statusBar = LinearLayout(this).apply {
+        // Ambient top glow
+        val glow = View(this).apply {
+            layoutParams = FrameLayout.LayoutParams(-1, dp(260))
+            background = RadialGradientDrawable(DriveDeckTheme.accent)
+        }
+        root.addView(glow)
+
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+        }
+        root.addView(col)
+
+        // HEADER: wordmark + GPS pill
+        val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(8), 0, dp(8), dp(12))
+            setPadding(dp(4), 0, dp(4), dp(12))
         }
-        val gpsDot = TextView(this).apply {
-            text = "●"
-            textSize = 14f
-            setTextColor(DriveDeckTheme.textWarning)
-            setPadding(0, 0, dp(8), 0)
+        val brand = TextView(this).apply {
+            text = "DRIVE DECK"
+            textSize = 22f
+            letterSpacing = 0.18f
+            setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD))
+            setTextColor(DriveDeckTheme.textPrimary)
         }
-        val gpsLabel = modernLabel("GPS ACTIVE", 12f, true, DriveDeckTheme.textWarning)
-        statusBar.addView(gpsDot)
-        statusBar.addView(gpsLabel)
-        statusBar.addView(LinearLayout(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
-        root.addView(statusBar)
+        header.addView(brand)
+        header.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
+        val gpsPill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(Color.argb(60, 251, 191, 36))
+                setStroke(dp(1), Color.argb(120, 251, 191, 36))
+            }
+        }
+        gpsPill.addView(TextView(this).apply { text = "●"; textSize = 12f; setTextColor(DriveDeckTheme.textWarning); setPadding(0, 0, dp(6), 0) })
+        gpsPill.addView(modernLabel("GPS ACTIVE", 12f, true, DriveDeckTheme.textWarning))
+        header.addView(gpsPill)
+        col.addView(header)
 
-        // MAIN GLASS WINDOW (Analog Clock + Weather)
+        // MAIN GLASS CARD (clock + weather)
         val mainCard = glassCard().apply {
             layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(16) }
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
         }
 
-        // Analog Clock (takes most space)
-        val analogClock = AnalogClockView(this).apply {
+        val analog = AnalogClockView(this).apply {
+            tag = "analogClock"
             layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
         }
-        mainCard.addView(analogClock)
+        mainCard.addView(analog)
 
-        // Weather Row (below clock)
+        // Weather capsule
         val weatherRow = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
+            elevation = dp(4).toFloat()
             setPadding(dp(16), dp(12), dp(16), dp(12))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(18).toFloat()
-                setColor(Color.argb(30, 96, 165, 250))
-                setStroke(dp(1), Color.argb(40, 96, 165, 250))
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.argb(70, 30, 58, 138), Color.argb(40, 96, 165, 250))).apply {
+                cornerRadius = dp(20).toFloat()
+                setStroke(dp(1), Color.argb(70, 96, 165, 250))
             }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(12) }
+            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) }
         }
-        
         val weatherAnim = WeatherAnimationView(this).apply {
-            layoutParams = LinearLayout.LayoutParams(dp(56), dp(56))
             tag = "weatherAnim"
+            layoutParams = LinearLayout.LayoutParams(dp(60), dp(60))
         }
         weatherRow.addView(weatherAnim)
-        
-        val weatherInfo = LinearLayout(this).apply {
+        val wInfo = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             setPadding(dp(14), 0, 0, 0)
             layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
         }
-        weatherInfo.addView(modernLabel("WEATHER", 10f, true, DriveDeckTheme.accent))
-        val weatherValue = modernLabel("Waiting for GPS…", 16f, true, DriveDeckTheme.textPrimary).apply {
-            id = View.generateViewId()
-            tag = "weatherValue"
-        }
-        weatherInfo.addView(weatherValue)
-        val weatherCity = modernLabel("", 11f, false, DriveDeckTheme.textSecondary).apply {
-            id = View.generateViewId()
-            tag = "weatherCity"
-        }
-        weatherInfo.addView(weatherCity)
-        weatherRow.addView(weatherInfo)
-        
+        wInfo.addView(modernLabel("WEATHER", 10f, true, DriveDeckTheme.accent))
+        wInfo.addView(modernLabel("Waiting for GPS…", 17f, true, DriveDeckTheme.textPrimary).apply {
+            id = View.generateViewId(); tag = "weatherValue"
+        })
+        wInfo.addView(modernLabel("", 11f, false, DriveDeckTheme.textSecondary).apply {
+            id = View.generateViewId(); tag = "weatherCity"
+        })
+        weatherRow.addView(wInfo)
         mainCard.addView(weatherRow)
-        root.addView(mainCard)
 
-        // GLASS DOCK
-        val dock = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-        }
-        dock.addView(glassDockBtn(R.drawable.ic_maps, "MAPS") { openMaps() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
-        dock.addView(glassDockBtn(R.drawable.ic_phone, "PHONE") { openPhone() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
-        dock.addView(glassDockBtn(R.drawable.ic_music, "MUSIC") { openMusic() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
-        dock.addView(glassDockBtn(R.drawable.ic_apps, "APPS") { showApps() }, LinearLayout.LayoutParams(0, dp(72), 1f).apply { marginEnd = dp(10) })
-        dock.addView(glassDockBtn(R.drawable.ic_settings, "SETTINGS") { openSettings() }, LinearLayout.LayoutParams(0, dp(72), 1f))
-        root.addView(dock)
+        col.addView(mainCard)
+
+        // DOCK
+        val dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
+        dock.addView(glassDockBtn(R.drawable.ic_maps, "MAPS") { openMaps() }, LinearLayout.LayoutParams(0, dp(78), 1f).apply { marginEnd = dp(10) })
+        dock.addView(glassDockBtn(R.drawable.ic_phone, "PHONE") { openPhone() }, LinearLayout.LayoutParams(0, dp(78), 1f).apply { marginEnd = dp(10) })
+        dock.addView(glassDockBtn(R.drawable.ic_music, "MUSIC") { openMusic() }, LinearLayout.LayoutParams(0, dp(78), 1f).apply { marginEnd = dp(10) })
+        dock.addView(glassDockBtn(R.drawable.ic_apps, "APPS") { showApps() }, LinearLayout.LayoutParams(0, dp(78), 1f).apply { marginEnd = dp(10) })
+        dock.addView(glassDockBtn(R.drawable.ic_settings, "SETTINGS") { openSettings() }, LinearLayout.LayoutParams(0, dp(78), 1f))
+        col.addView(dock)
 
         setContentView(root)
 
+        // Date updater for the analog dial
+        handler.post(object : Runnable {
+            override fun run() {
+                val now = Calendar.getInstance()
+                analog.dateText = SimpleDateFormat("EEE, MMM dd  •  yyyy", Locale.getDefault()).format(now.time)
+                handler.postDelayed(this, 30_000)
+            }
+        })
+
         if (!navListenerRegistered) {
-            NavStateManager.addListener { instruction, details -> runOnUiThread {} }
+            NavStateManager.addListener { _, _ -> runOnUiThread {} }
             navListenerRegistered = true
         }
     }
-
     private fun showApps() {
         showingApps = true
         stopGps()
@@ -520,11 +544,11 @@ class MainActivity : Activity(), LocationListener {
     private fun glassCard(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            background = GradientDrawable().apply {
-                cornerRadius = dp(28).toFloat()
-                // Frosted glass effect: semi-transparent + subtle border
-                setColor(Color.argb(55, 30, 41, 59))
-                setStroke(dp(1), Color.argb(50, 148, 163, 184))
+            elevation = dp(8).toFloat()
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(90, 51, 65, 85), Color.argb(70, 15, 23, 42))).apply {
+                cornerRadius = dp(30).toFloat()
+                setStroke(dp(1), Color.argb(70, 148, 163, 184))
             }
             setPadding(dp(24), dp(20), dp(24), dp(20))
         }
@@ -549,11 +573,12 @@ class MainActivity : Activity(), LocationListener {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
+            elevation = dp(6).toFloat()
             setPadding(dp(10), dp(12), dp(10), dp(12))
-            background = GradientDrawable().apply {
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.argb(90, 51, 65, 85), Color.argb(60, 15, 23, 42))).apply {
                 cornerRadius = dp(22).toFloat()
-                setColor(Color.argb(40, 30, 41, 59))
-                setStroke(dp(1), Color.argb(50, 96, 165, 250))
+                setStroke(dp(1), Color.argb(80, 96, 165, 250))
             }
             isClickable = true
             isFocusable = true
@@ -561,12 +586,23 @@ class MainActivity : Activity(), LocationListener {
 
             val iconView = ImageView(this@MainActivity).apply {
                 setImageResource(iconRes)
-                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { bottomMargin = dp(4) }
+                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { bottomMargin = dp(4) }
                 setColorFilter(DriveDeckTheme.accent)
             }
             addView(iconView)
             addView(modernLabel(label, 10f, true, DriveDeckTheme.textSecondary),
                 LinearLayout.LayoutParams(-2, -2))
+        }
+    }
+
+    private class RadialGradientDrawable(color: Int) : android.graphics.drawable.GradientDrawable(
+        GradientDrawable.Orientation.TOP_BOTTOM, intArrayOf(color, Color.TRANSPARENT)
+    ) {
+        init {
+            shape = OVAL
+            setColors(intArrayOf(android.graphics.Color.argb(60, android.graphics.Color.red(color), android.graphics.Color.green(color), android.graphics.Color.blue(color)), Color.TRANSPARENT))
+            gradientType = RADIAL_GRADIENT
+            setColors(intArrayOf(android.graphics.Color.argb(70, 96, 165, 250), Color.TRANSPARENT))
         }
     }
 }

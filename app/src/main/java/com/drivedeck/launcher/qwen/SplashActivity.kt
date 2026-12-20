@@ -5,36 +5,45 @@ import android.content.Intent
 import android.os.Bundle
 import android.os.Handler
 import android.os.Looper
+import android.view.View
 import android.view.WindowManager
+import android.view.animation.AlphaAnimation
+import android.view.animation.Animation
 import android.widget.ImageView
-import android.widget.LinearLayout
-import android.view.Gravity
 
 class SplashActivity : Activity() {
     override fun onCreate(savedInstanceState: Bundle?) {
         super.onCreate(savedInstanceState)
         window.addFlags(WindowManager.LayoutParams.FLAG_FULLSCREEN)
-        
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            gravity = Gravity.CENTER
-            setBackgroundColor(android.graphics.Color.parseColor("#0F172A"))
-        }
-        
+        window.addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON)
+        requestedOrientation = android.content.pm.ActivityInfo.SCREEN_ORIENTATION_LANDSCAPE
+        // Avoid white flash: paint the window with the image first
+        window.setBackgroundDrawableResource(R.drawable.splash)
+
         val img = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
             setImageResource(R.drawable.splash)
-            scaleType = ImageView.ScaleType.CENTER_INSIDE
+            alpha = 0f
         }
-        root.addView(img, LinearLayout.LayoutParams(
-            (resources.displayMetrics.widthPixels * 0.8).toInt(),
-            (resources.displayMetrics.widthPixels * 0.8).toInt()
-        ))
-        
-        setContentView(root)
-        
+        setContentView(img, android.view.ViewGroup.LayoutParams(
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT,
+            android.view.ViewGroup.LayoutParams.MATCH_PARENT))
+
+        val fade = AlphaAnimation(0f, 1f).apply { duration = 700 }
+        img.startAnimation(fade)
+
         Handler(Looper.getMainLooper()).postDelayed({
-            startActivity(Intent(this, MainActivity::class.java))
-            finish()
-        }, 2000)
+            val next = AlphaAnimation(1f, 0f).apply { duration = 400 }
+            next.setAnimationListener(object : Animation.AnimationListener {
+                override fun onAnimationStart(a: Animation?) {}
+                override fun onAnimationRepeat(a: Animation?) {}
+                override fun onAnimationEnd(a: Animation?) {
+                    startActivity(Intent(this@SplashActivity, MainActivity::class.java))
+                    finish()
+                    overridePendingTransition(android.R.anim.fade_in, android.R.anim.fade_out)
+                }
+            })
+            img.startAnimation(next)
+        }, 1800)
     }
 }
