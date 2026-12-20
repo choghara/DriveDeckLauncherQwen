@@ -94,10 +94,13 @@ class MusicPlayerActivity : Activity() {
     }
 
     private fun cleanTitle(raw: String): String {
-        var t = raw.replace("_", " ")
-        t = t.replace(Regex("\\(\\d+k\\)"), "")          // strip (256k)
+        var t = raw
+        t = t.replace("_", " ")
+        t = t.replace(Regex("\\(\\d+k\\)"), "")
+        t = t.replace(Regex("\\[\\d+k\\]"), "")
+        t = t.replace(Regex("AUD-\\d+-WA\\d+"), "Audio Recording")
         t = t.replace(Regex("\\s{2,}"), " ").trim()
-        if (t.isBlank()) t = raw
+        if (t.isBlank() || t.length < 3) t = "Unknown Track"
         return t
     }
 
