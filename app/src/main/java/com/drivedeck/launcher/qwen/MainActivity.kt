@@ -333,14 +333,17 @@ class MainActivity : Activity(), LocationListener {
         }
     }
 
-    private fun modernLabel(text: String, sizeSp: Float, isBold: Boolean = false,
+    private fun modernLabel(text: String, sizeSp: Float, isBold: Boolean = false, isMono: Boolean = false,
                             color: Int = DriveDeckTheme.textPrimary): TextView {
         return TextView(this).apply {
             this.text = text
             this.textSize = sizeSp
             this.setTextColor(color)
-            this.typeface = Typeface.create(
-                if (isBold) "sans-serif-medium" else "sans-serif-light", Typeface.NORMAL)
+            this.typeface = when {
+                isMono -> Typeface.MONOSPACE
+                isBold -> Typeface.create("sans-serif-condensed", Typeface.BOLD)
+                else -> Typeface.create("sans-serif", Typeface.NORMAL)
+            }
             this.includeFontPadding = false
         }
     }
@@ -583,13 +586,13 @@ class MainActivity : Activity(), LocationListener {
     private fun glassCard(): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            elevation = dp(8).toFloat()
+            elevation = dp(12).toFloat()
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(90, 51, 65, 85), Color.argb(70, 15, 23, 42))).apply {
-                cornerRadius = dp(30).toFloat()
-                setStroke(dp(1), Color.argb(70, 148, 163, 184))
+                intArrayOf(Color.parseColor("#121926"), Color.parseColor("#0D1320"))).apply {
+                cornerRadius = dp(22).toFloat()
+                setStroke(dp(1), Color.argb(38, 140, 160, 190))
             }
-            setPadding(dp(24), dp(20), dp(24), dp(20))
+            setPadding(dp(20), dp(18), dp(20), dp(18))
         }
     }
 
@@ -612,12 +615,12 @@ class MainActivity : Activity(), LocationListener {
         return LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
             gravity = Gravity.CENTER
-            elevation = dp(6).toFloat()
-            setPadding(dp(10), dp(12), dp(10), dp(12))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.argb(90, 51, 65, 85), Color.argb(60, 15, 23, 42))).apply {
-                cornerRadius = dp(22).toFloat()
-                setStroke(dp(1), Color.argb(80, 96, 165, 250))
+            elevation = dp(8).toFloat()
+            setPadding(dp(10), dp(14), dp(10), dp(14))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(16).toFloat()
+                setColor(Color.parseColor("#182233"))
+                setStroke(dp(1), Color.argb(38, 140, 160, 190))
             }
             isClickable = true
             isFocusable = true
@@ -625,7 +628,7 @@ class MainActivity : Activity(), LocationListener {
 
             val iconView = ImageView(this@MainActivity).apply {
                 setImageResource(iconRes)
-                layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { bottomMargin = dp(4) }
+                layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { bottomMargin = dp(6) }
                 setColorFilter(DriveDeckTheme.accent)
             }
             addView(iconView)
