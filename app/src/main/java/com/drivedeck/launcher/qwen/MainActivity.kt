@@ -333,8 +333,8 @@ class MainActivity : Activity(), LocationListener {
         }
     }
 
-    private fun modernLabel(text: String, sizeSp: Float, isBold: Boolean = false, isMono: Boolean = false,
-                            color: Int = DriveDeckTheme.textPrimary): TextView {
+    private fun modernLabel(text: String, sizeSp: Float, isBold: Boolean = false,
+                            color: Int = DriveDeckTheme.textPrimary, isMono: Boolean = false): TextView {
         return TextView(this).apply {
             this.text = text
             this.textSize = sizeSp
