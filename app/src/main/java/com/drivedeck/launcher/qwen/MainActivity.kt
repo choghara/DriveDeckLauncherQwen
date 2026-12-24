@@ -71,6 +71,9 @@ class MainActivity : Activity(), LocationListener {
         val accentDim = Color.parseColor("#1E3A8A") // Dark metallic blue
         val textPrimary = Color.parseColor("#F8FAFC") // Silver white
         val textSecondary = Color.parseColor("#94A3B8")
+        val textTertiary = Color.parseColor("#5E6C82")
+        val success = Color.parseColor("#A3E635")
+        val danger = Color.parseColor("#F4564E")
         val textWarning = Color.parseColor("#FBBF24")
         val radiusLarge = 24f
         val radiusMedium = 16f
@@ -122,14 +125,14 @@ class MainActivity : Activity(), LocationListener {
             // ambient amber glow (top-left)
             addView(View(this@MainActivity).apply {
                 layoutParams = FrameLayout.LayoutParams(dp(420), dp(420)).apply {
-                    gravity = Gravity.TOP or Gravity.START; marginStart = dp(-120); marginTop = dp(-120)
+                    gravity = Gravity.TOP or Gravity.START; marginStart = dp(-120); topMargin = dp(-120)
                 }
                 background = RadialGradientDrawable(DriveDeckTheme.accent)
             })
             // ambient cyan glow (bottom-right)
             addView(View(this@MainActivity).apply {
                 layoutParams = FrameLayout.LayoutParams(dp(360), dp(360)).apply {
-                    gravity = Gravity.BOTTOM or Gravity.END; marginEnd = dp(-90); marginBottom = dp(-90)
+                    gravity = Gravity.BOTTOM or Gravity.END; marginEnd = dp(-90); bottomMargin = dp(-90)
                 }
                 background = RadialGradientDrawable(Color.parseColor("#22D3EE"))
             })
