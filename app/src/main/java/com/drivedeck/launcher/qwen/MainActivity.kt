@@ -116,132 +116,83 @@ class MainActivity : Activity(), LocationListener {
         showingApps = false
         locationStarted = false
 
-        val root = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(16), dp(20), dp(16))
+        val root = FrameLayout(this).apply {
             background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(DriveDeckTheme.bgPrimary, Color.parseColor("#0B1220")))
+                intArrayOf(DriveDeckTheme.bgPrimary, Color.parseColor("#0D1320")))
+            // ambient amber glow (top-left)
+            addView(View(this@MainActivity).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(420), dp(420)).apply {
+                    gravity = Gravity.TOP or Gravity.START; marginStart = dp(-120); marginTop = dp(-120)
+                }
+                background = RadialGradientDrawable(DriveDeckTheme.accent)
+            })
+            // ambient cyan glow (bottom-right)
+            addView(View(this@MainActivity).apply {
+                layoutParams = FrameLayout.LayoutParams(dp(360), dp(360)).apply {
+                    gravity = Gravity.BOTTOM or Gravity.END; marginEnd = dp(-90); marginBottom = dp(-90)
+                }
+                background = RadialGradientDrawable(Color.parseColor("#22D3EE"))
+            })
         }
 
-        // HEADER with logo
+        val col = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            setPadding(dp(20), dp(14), dp(20), dp(14))
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
+        }
+        root.addView(col)
+
+        // HEADER: logo + wordmark + GPS pill
         val header = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
             gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), 0, dp(4), dp(12))
+            setPadding(dp(4), 0, dp(4), dp(10))
         }
-        
-        val logoView = ImageView(this).apply {
+        header.addView(ImageView(this).apply {
             setImageResource(R.drawable.app_logo)
-            layoutParams = LinearLayout.LayoutParams(dp(40), dp(40))
-            setPadding(0, 0, dp(12), 0)
-        }
-        header.addView(logoView)
-        
-        val brand = TextView(this).apply {
+            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(12) }
+        })
+        header.addView(TextView(this).apply {
             text = "DRIVE DECK"
-            textSize = 22f
-            letterSpacing = 0.18f
-            setTypeface(Typeface.create("sans-serif-black", Typeface.BOLD))
+            textSize = 22f; letterSpacing = 0.18f
+            setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD))
             setTextColor(DriveDeckTheme.textPrimary)
-        }
-        header.addView(brand)
+        })
         header.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
-        
         val gpsPill = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
             setPadding(dp(12), dp(6), dp(12), dp(6))
             background = GradientDrawable().apply {
                 cornerRadius = dp(20).toFloat()
-                setColor(Color.argb(60, 251, 191, 36))
-                setStroke(dp(1), Color.argb(120, 251, 191, 36))
+                setColor(Color.argb(50, 163, 230, 53))
+                setStroke(dp(1), Color.argb(120, 163, 230, 53))
             }
         }
-        gpsPill.addView(TextView(this).apply { text = "●"; textSize = 12f; setTextColor(DriveDeckTheme.textWarning); setPadding(0, 0, dp(6), 0) })
-        gpsPill.addView(modernLabel("GPS ACTIVE", 12f, true, DriveDeckTheme.textWarning))
+        gpsPill.addView(TextView(this).apply {
+            text = "●"; textSize = 12f; setTextColor(DriveDeckTheme.success); setPadding(0, 0, dp(6), 0)
+        })
+        gpsPill.addView(modernLabel("GPS ACTIVE", 12f, true, DriveDeckTheme.success))
         header.addView(gpsPill)
-        root.addView(header)
+        col.addView(header)
 
-        // MAIN CONTENT: Clock + Navigation side by side
-        val contentRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(16) }
+        // TRANSPARENT FULL-SIZE CLOCK CARD (no weather)
+        val clockCard = LinearLayout(this).apply {
+            orientation = LinearLayout.VERTICAL
+            gravity = Gravity.CENTER
+            elevation = 0f
+            background = GradientDrawable().apply {
+                setColor(Color.TRANSPARENT)          // fully transparent card
+                cornerRadius = dp(22).toFloat()
+            }
+            setPadding(dp(4), dp(4), dp(4), dp(4))
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { bottomMargin = dp(12) }
         }
-
-        // LEFT: Clock + Weather card
-        val leftCard = glassCard().apply {
-            layoutParams = LinearLayout.LayoutParams(0, -1, 1f).apply { marginEnd = dp(12) }
-        }
-        
         val analog = AnalogClockView(this).apply {
             tag = "analogClock"
-            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+            layoutParams = LinearLayout.LayoutParams(-1, -1)   // fill the whole card
         }
-        leftCard.addView(analog)
-
-        val weatherRow = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL
-            gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(16), dp(12), dp(16), dp(12))
-            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                intArrayOf(Color.argb(70, 30, 58, 138), Color.argb(40, 96, 165, 250))).apply {
-                cornerRadius = dp(20).toFloat()
-                setStroke(dp(1), Color.argb(70, 96, 165, 250))
-            }
-            layoutParams = LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(14) }
-        }
-        val weatherAnim = WeatherAnimationView(this).apply {
-            tag = "weatherAnim"
-            layoutParams = LinearLayout.LayoutParams(dp(60), dp(60))
-        }
-        weatherRow.addView(weatherAnim)
-        val wInfo = LinearLayout(this).apply {
-            orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), 0, 0, 0)
-            layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
-        }
-        wInfo.addView(modernLabel("WEATHER", 10f, true, DriveDeckTheme.accent))
-        wInfo.addView(modernLabel("Waiting for GPS…", 17f, true, DriveDeckTheme.textPrimary).apply {
-            id = View.generateViewId(); tag = "weatherValue"
-        })
-        wInfo.addView(modernLabel("", 11f, false, DriveDeckTheme.textSecondary).apply {
-            id = View.generateViewId(); tag = "weatherCity"
-        })
-        weatherRow.addView(wInfo)
-        leftCard.addView(weatherRow)
-        contentRow.addView(leftCard)
-
-        // RIGHT: Navigation card with map
-        val navCard = glassCard().apply {
-            layoutParams = LinearLayout.LayoutParams(0, -1, 1f)
-        }
-        
-        val mapWebView = MapWebView(this)
-        navCard.addView(mapWebView, LinearLayout.LayoutParams(-1, 0, 1f))
-        
-        val navInstruction = modernLabel("No active route", 16f, true, DriveDeckTheme.textPrimary).apply {
-            gravity = Gravity.CENTER
-            id = View.generateViewId()
-            setPadding(0, dp(12), 0, dp(12))
-        }
-        navCard.addView(navInstruction, LinearLayout.LayoutParams(-1, -2))
-
-        val navPermBtn = Button(this).apply {
-            text = "ENABLE TRACKING"
-            textSize = 13f
-            setTypeface(null, Typeface.BOLD)
-            setTextColor(DriveDeckTheme.bgPrimary)
-            background = roundedCard(DriveDeckTheme.accent, DriveDeckTheme.radiusSmall)
-            visibility = if (isNavPermissionGranted()) View.GONE else View.VISIBLE
-            setPadding(dp(24), dp(10), dp(24), dp(10))
-            setOnClickListener { requestNavPermission() }
-        }
-        navCard.addView(navPermBtn, LinearLayout.LayoutParams(-2, -2).apply { 
-            topMargin = dp(8); bottomMargin = dp(12); gravity = Gravity.CENTER 
-        })
-        contentRow.addView(navCard)
-
-        root.addView(contentRow)
+        clockCard.addView(analog)
+        col.addView(clockCard)
 
         // DOCK
         val dock = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -250,28 +201,20 @@ class MainActivity : Activity(), LocationListener {
         dock.addView(glassDockBtn(R.drawable.ic_music, "MUSIC") { openMusic() }, LinearLayout.LayoutParams(0, dp(78), 1f).apply { marginEnd = dp(10) })
         dock.addView(glassDockBtn(R.drawable.ic_apps, "APPS") { showApps() }, LinearLayout.LayoutParams(0, dp(78), 1f).apply { marginEnd = dp(10) })
         dock.addView(glassDockBtn(R.drawable.ic_settings, "SETTINGS") { openSettings() }, LinearLayout.LayoutParams(0, dp(78), 1f))
-        root.addView(dock)
+        col.addView(dock)
 
         setContentView(root)
 
-        // Date updater
+        // keep the dial's date line fresh
         handler.post(object : Runnable {
             override fun run() {
-                val now = Calendar.getInstance()
-                analog.dateText = SimpleDateFormat("EEE, MMM dd  •  yyyy", Locale.getDefault()).format(now.time)
+                analog.dateText = SimpleDateFormat("EEE, MMM dd  •  yyyy", Locale.getDefault()).format(Calendar.getInstance().time)
                 handler.postDelayed(this, 30_000)
             }
         })
 
         if (!navListenerRegistered) {
-            NavStateManager.addListener { instruction, details ->
-                runOnUiThread {
-                    root.findViewWithTag<TextView>(navInstruction.id)?.text = instruction
-                    if (instruction != "No active navigation") {
-                        navPermBtn.visibility = View.GONE
-                    }
-                }
-            }
+            NavStateManager.addListener { _, _ -> runOnUiThread {} }
             navListenerRegistered = true
         }
     }
