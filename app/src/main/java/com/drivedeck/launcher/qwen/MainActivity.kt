@@ -98,6 +98,12 @@ class MainActivity : Activity(), LocationListener {
     override fun onResume() {
         super.onResume()
         if (::locationManager.isInitialized) startGpsIfAllowed()
+        if (isNavPermissionGranted()) {
+            try {
+                android.service.notification.NotificationListenerService.requestRebind(
+                    android.content.ComponentName(this, NavNotificationListenerService::class.java))
+            } catch (_: Exception) {}
+        }
         if (!showingApps) {
             buildHome()
         }
@@ -173,6 +179,26 @@ class MainActivity : Activity(), LocationListener {
         gpsPill.addView(TextView(this).apply { text = "●"; textSize = 12f; setTextColor(DriveDeckTheme.success); setPadding(0, 0, dp(6), 0) })
         gpsPill.addView(modernLabel("GPS ACTIVE", 12f, true, DriveDeckTheme.success))
         header.addView(gpsPill)
+        val navGranted = isNavPermissionGranted()
+        val navPill = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            setPadding(dp(12), dp(6), dp(12), dp(6))
+            background = GradientDrawable().apply {
+                cornerRadius = dp(20).toFloat()
+                setColor(if (navGranted) Color.argb(50, 163, 230, 53) else Color.argb(50, 255, 176, 32))
+                setStroke(dp(1), if (navGranted) Color.argb(120, 163, 230, 53) else Color.argb(120, 255, 176, 32))
+            }
+            setOnClickListener { if (!isNavPermissionGranted()) requestNavPermission() }
+            addView(TextView(this@MainActivity).apply {
+                text = "●"; textSize = 12f
+                setTextColor(if (navGranted) DriveDeckTheme.success else DriveDeckTheme.accent)
+                setPadding(0, 0, dp(6), 0)
+            })
+            addView(modernLabel(if (navGranted) "NAV LIVE" else "ENABLE NAV", 12f, true,
+                if (navGranted) DriveDeckTheme.success else DriveDeckTheme.accent))
+            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) }
+        }
+        header.addView(navPill)
         col.addView(header)
 
         // DIGITAL CLOCK (top-left, shown only in nav mode)
@@ -226,7 +252,7 @@ class MainActivity : Activity(), LocationListener {
             stage.addView(b)
         }
         stage.post {
-            val r = minOf(stage.width, stage.height) / 2f * 0.86f
+            val r = minOf(stage.width, stage.height) / 2f - dp(50)
             orbit.forEachIndexed { i, b ->
                 val a = Math.toRadians((-90 + i * 72).toDouble())
                 b.translationX = (Math.cos(a) * r).toFloat()

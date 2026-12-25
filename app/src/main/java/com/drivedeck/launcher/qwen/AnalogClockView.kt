@@ -66,7 +66,7 @@ class AnalogClockView @JvmOverloads constructor(
         cal.setTimeInMillis(System.currentTimeMillis())
         val cx = width / 2f
         val cy = height / 2f
-        val radius = minOf(width, height) / 2f * 0.78f
+        val radius = minOf(width, height) / 2f * 0.60f
 
         // Outer accent glow
         glowPaint.shader = RadialGradient(cx, cy, radius * 1.25f,
