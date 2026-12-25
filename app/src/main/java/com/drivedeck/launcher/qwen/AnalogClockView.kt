@@ -4,7 +4,6 @@ import android.animation.ValueAnimator
 import android.content.Context
 import android.graphics.Canvas
 import android.graphics.Color
-import android.graphics.LinearGradient
 import android.graphics.Paint
 import android.graphics.RadialGradient
 import android.graphics.RectF
@@ -12,6 +11,7 @@ import android.graphics.Shader
 import android.graphics.Typeface
 import android.util.AttributeSet
 import android.view.View
+import android.view.animation.LinearInterpolator
 import java.util.Calendar
 
 class AnalogClockView @JvmOverloads constructor(
@@ -19,6 +19,7 @@ class AnalogClockView @JvmOverloads constructor(
 ) : View(context, attrs, defStyleAttr) {
 
     var dateText: String = ""
+    var compact: Boolean = false
 
     private val facePaint = Paint(Paint.ANTI_ALIAS_FLAG)
     private val glowPaint = Paint(Paint.ANTI_ALIAS_FLAG)
@@ -43,13 +44,10 @@ class AnalogClockView @JvmOverloads constructor(
         hubPaint.style = Paint.Style.FILL
         pillPaint.style = Paint.Style.FILL
         timeTextPaint.textAlign = Paint.Align.CENTER; timeTextPaint.typeface = Typeface.MONOSPACE
-        dateTextPaint.textAlign = Paint.Align.CENTER; dateTextPaint.typeface = Typeface.create("sans-serif-light", Typeface.NORMAL)
-
-        // Smooth sweep for the second hand
+        dateTextPaint.textAlign = Paint.Align.CENTER
         ValueAnimator.ofInt(0, 1).apply {
-            duration = 1000
-            repeatCount = ValueAnimator.INFINITE
-            interpolator = android.view.animation.LinearInterpolator()
+            duration = 1000; repeatCount = ValueAnimator.INFINITE
+            interpolator = LinearInterpolator()
             addUpdateListener { invalidate() }
             start()
         }
@@ -64,34 +62,28 @@ class AnalogClockView @JvmOverloads constructor(
     override fun onDraw(canvas: Canvas) {
         super.onDraw(canvas)
         cal.setTimeInMillis(System.currentTimeMillis())
-        val cx = width / 2f
-        val cy = height / 2f
-        val radius = minOf(width, height) / 2f * 0.60f
+        val cx = width / 2f; val cy = height / 2f
+        val radius = minOf(width, height) / 2f * (if (compact) 0.92f else 0.60f)
 
-        // Outer accent glow
-        glowPaint.shader = RadialGradient(cx, cy, radius * 1.25f,
-            intArrayOf(Color.argb(70, 255, 176, 32), Color.TRANSPARENT),
-            floatArrayOf(0.78f, 1f), Shader.TileMode.CLAMP)
-        canvas.drawCircle(cx, cy, radius * 1.25f, glowPaint)
+        if (!compact) {
+            glowPaint.shader = RadialGradient(cx, cy, radius * 1.25f,
+                intArrayOf(Color.argb(70, 255, 176, 32), Color.TRANSPARENT),
+                floatArrayOf(0.78f, 1f), Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, cy, radius * 1.25f, glowPaint)
+            facePaint.shader = RadialGradient(cx, cy - radius * 0.4f, radius * 1.3f,
+                intArrayOf(Color.argb(120, 18, 25, 38), Color.argb(120, 13, 19, 32)), null, Shader.TileMode.CLAMP)
+            canvas.drawCircle(cx, cy, radius, facePaint)
+            facePaint.shader = null
+            ringPaint.color = Color.argb(90, 140, 160, 190); ringPaint.strokeWidth = 2f
+            canvas.drawCircle(cx, cy, radius, ringPaint)
+        }
 
-        // Glass face (depth gradient)
-        facePaint.shader = RadialGradient(cx, cy - radius * 0.4f, radius * 1.3f,
-            intArrayOf(Color.argb(120, 18, 25, 38), Color.argb(120, 13, 19, 32)),
-            null, Shader.TileMode.CLAMP)
-        canvas.drawCircle(cx, cy, radius, facePaint)
-
-        // Top highlight arc
-        ringPaint.color = Color.argb(90, 140, 160, 190)
-        ringPaint.strokeWidth = 2f
-        canvas.drawCircle(cx, cy, radius, ringPaint)
-
-        // 60 minute ticks + 12 hour ticks
         for (i in 0 until 60) {
             val angle = Math.toRadians((i * 6 - 90).toDouble())
             val major = i % 5 == 0
-            val outer = radius - 10f
-            val inner = if (major) radius - 26f else radius - 16f
-            tickPaint.color = if (major) Color.parseColor("#FFB020") else Color.argb(120, 148, 163, 184)
+            val outer = radius - (if (compact) 4f else 10f)
+            val inner = if (major) radius - (if (compact) 16f else 26f) else radius - (if (compact) 9f else 16f)
+            tickPaint.color = if (major) Color.parseColor("#FFB020") else Color.argb(120, 140, 160, 190)
             tickPaint.strokeWidth = if (major) 5f else 2f
             val x1 = (cx + inner * Math.cos(angle)).toFloat(); val y1 = (cy + inner * Math.sin(angle)).toFloat()
             val x2 = (cx + outer * Math.cos(angle)).toFloat(); val y2 = (cy + outer * Math.sin(angle)).toFloat()
@@ -102,44 +94,32 @@ class AnalogClockView @JvmOverloads constructor(
         val minute = cal.get(Calendar.MINUTE)
         val second = cal.get(Calendar.SECOND)
         val ms = System.currentTimeMillis() % 1000 / 1000f
-
-        // Hands (silver/white)
         hourHandPaint.color = Color.parseColor("#E8EEF6")
         minuteHandPaint.color = Color.parseColor("#FFFFFF")
         secondHandPaint.color = Color.parseColor("#A3E635")
-        val hourA = Math.toRadians(((hour + minute / 60f) * 30 - 90).toDouble())
-        val minA = Math.toRadians(((minute + second / 60f) * 6 - 90).toDouble())
-        val secA = Math.toRadians(((second + ms) * 6 - 90).toDouble())
-        drawHand(canvas, cx, cy, hourA, radius * 0.42f, hourHandPaint)
-        drawHand(canvas, cx, cy, minA, radius * 0.62f, minuteHandPaint)
-        drawHand(canvas, cx, cy, secA, radius * 0.72f, secondHandPaint)
+        drawHand(canvas, cx, cy, Math.toRadians(((hour + minute / 60f) * 30 - 90).toDouble()), radius * 0.42f, hourHandPaint)
+        drawHand(canvas, cx, cy, Math.toRadians(((minute + second / 60f) * 6 - 90).toDouble()), radius * 0.62f, minuteHandPaint)
+        drawHand(canvas, cx, cy, Math.toRadians(((second + ms) * 6 - 90).toDouble()), radius * 0.72f, secondHandPaint)
 
-        // Hub
-        hubPaint.color = Color.parseColor("#A3E635"); canvas.drawCircle(cx, cy, 9f, hubPaint)
+        hubPaint.color = Color.parseColor("#FFB020"); canvas.drawCircle(cx, cy, 9f, hubPaint)
         hubPaint.color = Color.parseColor("#0F172A"); canvas.drawCircle(cx, cy, 4f, hubPaint)
 
-        // Center digital pill (time + date) — drawn with translucent backdrop so it reads over hands
-        val pillW = radius * 1.1f
-        val pillH = radius * 0.5f
-        val pillTop = cy - pillH / 2f + radius * 0.18f
-        pillPaint.color = Color.argb(150, 15, 23, 42)
-        canvas.drawRoundRect(RectF(cx - pillW / 2f, pillTop, cx + pillW / 2f, pillTop + pillH), 18f, 18f, pillPaint)
-        pillPaint.color = Color.argb(120, 96, 165, 250)
-        pillPaint.style = Paint.Style.STROKE; pillPaint.strokeWidth = 2f
-        canvas.drawRoundRect(RectF(cx - pillW / 2f, pillTop, cx + pillW / 2f, pillTop + pillH), 18f, 18f, pillPaint)
-        pillPaint.style = Paint.Style.FILL
-
-        timeTextPaint.color = Color.parseColor("#FFB020")
-        timeTextPaint.textSize = pillH * 0.46f
-        canvas.drawText(String.format("%02d:%02d:%02d", hour, minute, second), cx, pillTop + pillH * 0.5f, timeTextPaint)
-        dateTextPaint.color = Color.argb(200, 148, 163, 184)
-        dateTextPaint.textSize = pillH * 0.26f
-        canvas.drawText(dateText, cx, pillTop + pillH * 0.86f, dateTextPaint)
+        if (!compact) {
+            val pillW = radius * 1.1f; val pillH = radius * 0.5f
+            val pillTop = cy - pillH / 2f + radius * 0.18f
+            pillPaint.style = Paint.Style.FILL; pillPaint.color = Color.argb(150, 15, 23, 42)
+            canvas.drawRoundRect(RectF(cx - pillW / 2f, pillTop, cx + pillW / 2f, pillTop + pillH), 18f, 18f, pillPaint)
+            pillPaint.style = Paint.Style.STROKE; pillPaint.color = Color.argb(120, 96, 165, 250); pillPaint.strokeWidth = 2f
+            canvas.drawRoundRect(RectF(cx - pillW / 2f, pillTop, cx + pillW / 2f, pillTop + pillH), 18f, 18f, pillPaint)
+            pillPaint.style = Paint.Style.FILL
+            timeTextPaint.color = Color.parseColor("#FFB020"); timeTextPaint.textSize = pillH * 0.46f
+            canvas.drawText(String.format("%02d:%02d:%02d", hour, minute, second), cx, pillTop + pillH * 0.5f, timeTextPaint)
+            dateTextPaint.color = Color.argb(200, 148, 163, 184); dateTextPaint.textSize = pillH * 0.26f
+            canvas.drawText(dateText, cx, pillTop + pillH * 0.86f, dateTextPaint)
+        }
     }
 
     private fun drawHand(canvas: Canvas, cx: Float, cy: Float, angle: Double, length: Float, paint: Paint) {
-        val ex = (cx + length * Math.cos(angle)).toFloat()
-        val ey = (cy + length * Math.sin(angle)).toFloat()
-        canvas.drawLine(cx, cy, ex, ey, paint)
+        canvas.drawLine(cx, cy, (cx + length * Math.cos(angle)).toFloat(), (cy + length * Math.sin(angle)).toFloat(), paint)
     }
 }

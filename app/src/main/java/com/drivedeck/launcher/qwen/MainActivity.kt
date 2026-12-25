@@ -1,4 +1,7 @@
 package com.drivedeck.launcher.qwen
+import android.view.ViewGroup
+import android.view.ViewOutlineProvider
+import android.graphics.Outline
 
 import android.Manifest
 import android.app.Activity
