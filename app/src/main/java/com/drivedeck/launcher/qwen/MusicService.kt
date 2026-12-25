@@ -12,6 +12,8 @@ import androidx.core.app.NotificationCompat
 
 class MusicService : Service() {
 
+    companion object { var nowPlaying: Track? = null; var playing: Boolean = false }
+
     private var mediaPlayer: MediaPlayer? = null
     private var tracks: List<Track> = emptyList()
     private var currentIndex = 0
@@ -37,6 +39,7 @@ class MusicService : Service() {
         if (tracks.isEmpty() || index < 0 || index >= tracks.size) return
         currentIndex = index
         val track = tracks[currentIndex]
+        nowPlaying = track; playing = true
         mediaPlayer?.release()
         mediaPlayer = MediaPlayer().apply {
             setDataSource(track.path)
@@ -57,6 +60,7 @@ class MusicService : Service() {
     fun togglePlayPause() {
         mediaPlayer?.let {
             if (it.isPlaying) { it.pause(); _isPlaying = false } else { it.start(); _isPlaying = true }
+            playing = _isPlaying
         }
     }
 

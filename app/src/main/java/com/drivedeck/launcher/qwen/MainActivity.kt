@@ -23,6 +23,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.VectorDrawable
 import android.widget.ImageView
@@ -128,148 +129,144 @@ class MainActivity : Activity(), LocationListener {
     private fun buildHome() {
         showingApps = false
         locationStarted = false
+        val lime = Color.parseColor("#D4E157")
 
-        val root = FrameLayout(this).apply {
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(DriveDeckTheme.bgPrimary, Color.parseColor("#0D1320")))
-            addView(View(this@MainActivity).apply {
-                layoutParams = FrameLayout.LayoutParams(dp(420), dp(420)).apply {
-                    gravity = Gravity.TOP or Gravity.START; marginStart = dp(-120); topMargin = dp(-120)
-                }
-                background = RadialGradientDrawable(DriveDeckTheme.accent)
-            })
-            addView(View(this@MainActivity).apply {
-                layoutParams = FrameLayout.LayoutParams(dp(360), dp(360)).apply {
-                    gravity = Gravity.BOTTOM or Gravity.END; marginEnd = dp(-90); bottomMargin = dp(-90)
-                }
-                background = RadialGradientDrawable(Color.parseColor("#22D3EE"))
-            })
-        }
-
-        val col = LinearLayout(this).apply {
+        val root = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(20), dp(14), dp(20), dp(14))
-            layoutParams = FrameLayout.LayoutParams(-1, -1)
+            setPadding(dp(14), dp(10), dp(14), dp(8))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#17191c"), Color.parseColor("#0b0d10")))
         }
-        root.addView(col)
 
-        // HEADER
-        val header = LinearLayout(this).apply {
+        // ---- TOP BAR ----
+        val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(4), 0, dp(4), dp(6))
+            layoutParams = LinearLayout.LayoutParams(-1, dp(52))
         }
-        header.addView(ImageView(this).apply {
+        top.addView(ImageView(this).apply {
             setImageResource(R.drawable.app_logo)
-            layoutParams = LinearLayout.LayoutParams(dp(38), dp(38)).apply { marginEnd = dp(12) }
+            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) }
         })
-        header.addView(TextView(this).apply {
-            text = "DRIVE DECK"; textSize = 22f; letterSpacing = 0.18f
-            setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD))
-            setTextColor(DriveDeckTheme.textPrimary)
+        val dayTv = TextView(this).apply { textSize = 30f; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD) }
+        top.addView(dayTv)
+        val dateCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0) }
+        val monthTv = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#9aa0a6")) }
+        val weekTv = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#9aa0a6")) }
+        dateCol.addView(monthTv); dateCol.addView(weekTv)
+        top.addView(dateCol)
+        top.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
+        val timeTv = TextView(this).apply { textSize = 26f; setTextColor(Color.WHITE); typeface = Typeface.MONOSPACE }
+        top.addView(timeTv)
+        top.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_apps); setColorFilter(Color.parseColor("#9aa0a6"))
+            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginStart = dp(12) }
+            setOnClickListener { showApps() }
         })
-        header.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
-        val gpsPill = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                setColor(Color.argb(50, 163, 230, 53)); setStroke(dp(1), Color.argb(120, 163, 230, 53))
-            }
-        }
-        gpsPill.addView(TextView(this).apply { text = "●"; textSize = 12f; setTextColor(DriveDeckTheme.success); setPadding(0, 0, dp(6), 0) })
-        gpsPill.addView(modernLabel("GPS ACTIVE", 12f, true, DriveDeckTheme.success))
-        header.addView(gpsPill)
-        val navGranted = isNavPermissionGranted()
-        val navPill = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            setPadding(dp(12), dp(6), dp(12), dp(6))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(20).toFloat()
-                setColor(if (navGranted) Color.argb(50, 163, 230, 53) else Color.argb(50, 255, 176, 32))
-                setStroke(dp(1), if (navGranted) Color.argb(120, 163, 230, 53) else Color.argb(120, 255, 176, 32))
-            }
-            setOnClickListener { if (!isNavPermissionGranted()) requestNavPermission() }
-            addView(TextView(this@MainActivity).apply {
-                text = "●"; textSize = 12f
-                setTextColor(if (navGranted) DriveDeckTheme.success else DriveDeckTheme.accent)
-                setPadding(0, 0, dp(6), 0)
-            })
-            addView(modernLabel(if (navGranted) "NAV LIVE" else "ENABLE NAV", 12f, true,
-                if (navGranted) DriveDeckTheme.success else DriveDeckTheme.accent))
-            layoutParams = LinearLayout.LayoutParams(-2, -2).apply { marginStart = dp(8) }
-        }
-        header.addView(navPill)
-        col.addView(header)
+        root.addView(top)
 
-        // DIGITAL CLOCK (top-left, shown only in nav mode)
-        digitalTop = TextView(this).apply {
-            text = "00:00:00"; textSize = 26f
-            typeface = Typeface.MONOSPACE
-            setTextColor(DriveDeckTheme.accent)
-            setPadding(dp(6), dp(2), 0, dp(6))
-            visibility = View.GONE
+        // ---- MIDDLE ----
+        val mid = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
         }
-        col.addView(digitalTop)
+        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        left.addView(menuRow("Files Manager", R.drawable.ic_apps, lime) { showApps() })
+        left.addView(menuRow("Navi", R.drawable.ic_maps, lime) { openMaps() })
+        left.addView(menuRow("Music", R.drawable.ic_music, lime) { openMusic() })
+        mid.addView(left, LinearLayout.LayoutParams(dp(150), -1))
 
-        // STAGE: clock OR map, with orbiting circular buttons
-        val stage = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
+        val center = FrameLayout(this).apply {
+            layoutParams = LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(10); marginEnd = dp(10) }
         }
+        val dial = CockpitDialView(this)
+        center.addView(dial, FrameLayout.LayoutParams(-1, -1))
 
-        stageMap = MapWebView(this).apply {
-            layoutParams = FrameLayout.LayoutParams(-1, -1)
-            visibility = View.GONE
+        val speedCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
+        val speedTv = TextView(this).apply {
+            text = "0"; textSize = 46f; setTextColor(Color.WHITE); typeface = Typeface.MONOSPACE
+            setTypeface(Typeface.MONOSPACE, Typeface.BOLD); tag = "dialSpeed"
         }
-        stage.addView(stageMap)
+        speedCol.addView(speedTv)
+        speedCol.addView(TextView(this).apply { text = "KM/H"; textSize = 12f; setTextColor(Color.parseColor("#9aa0a6")) })
+        center.addView(speedCol, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
 
-        stageClock = AnalogClockView(this).apply {
-            tag = "analogClock"
-            layoutParams = FrameLayout.LayoutParams(-1, -1).apply { gravity = Gravity.CENTER }
+        val artIv = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE }
+        center.addView(artIv, FrameLayout.LayoutParams(dp(150), dp(150), Gravity.CENTER))
+        val titleTv = TextView(this).apply {
+            textSize = 12f; setTextColor(Color.WHITE); visibility = View.GONE
+            setShadowLayer(4f, 0f, 1f, Color.BLACK)
         }
-        stage.addView(stageClock)
+        center.addView(titleTv, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(70) })
 
-        navInstructionView = TextView(this).apply {
-            textSize = 16f; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD)
-            setPadding(dp(16), dp(10), dp(16), dp(10))
-            background = GradientDrawable().apply {
-                cornerRadius = dp(16).toFloat(); setColor(Color.argb(200, 15, 23, 42))
-                setStroke(dp(1), Color.argb(90, 255, 176, 32))
-            }
-            layoutParams = FrameLayout.LayoutParams(-2, -2).apply { gravity = Gravity.TOP or Gravity.START; marginStart = dp(12); topMargin = dp(12) }
-            visibility = View.GONE
-        }
-        stage.addView(navInstructionView)
-
-        // circular orbit buttons
-        val orbit = mutableListOf<LinearLayout>()
-        orbit.add(circleBtn(R.drawable.ic_maps, "MAPS") { openMaps() })
-        orbit.add(circleBtn(R.drawable.ic_phone, "PHONE") { openPhone() })
-        orbit.add(circleBtn(R.drawable.ic_music, "MUSIC") { openMusic() })
-        orbit.add(circleBtn(R.drawable.ic_apps, "APPS") { showApps() })
-        orbit.add(circleBtn(R.drawable.ic_settings, "SET") { openSettings() })
-        orbit.forEach { b ->
-            b.layoutParams = FrameLayout.LayoutParams(dp(86), dp(86)).apply { gravity = Gravity.CENTER }
-            stage.addView(b)
-        }
-        stage.post {
-            val r = minOf(stage.width, stage.height) / 2f - dp(50)
-            orbit.forEachIndexed { i, b ->
-                val a = Math.toRadians((-90 + i * 72).toDouble())
+        val segs = mutableListOf<ImageView>()
+        segs.add(segBtn(R.drawable.ic_vol_down) { vol(-1) })
+        segs.add(segBtn(R.drawable.ic_vol_up) { vol(1) })
+        segs.add(segBtn(R.drawable.ic_prev) { mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) })
+        segs.add(segBtn(R.drawable.ic_next) { mediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) })
+        segs.add(segBtn(R.drawable.ic_play) { mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) })
+        segs.add(segBtn(R.drawable.ic_shuffle) { openMusic() })
+        val angles = doubleArrayOf(-120.0, -60.0, 180.0, 0.0, 120.0, 60.0)
+        segs.forEach { center.addView(it, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER)) }
+        center.post {
+            val r = minOf(center.width, center.height) / 2f * 0.80f
+            segs.forEachIndexed { i, b ->
+                val a = Math.toRadians(angles[i])
                 b.translationX = (Math.cos(a) * r).toFloat()
                 b.translationY = (Math.sin(a) * r).toFloat()
             }
         }
-        col.addView(stage)
+        mid.addView(center)
+
+        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        right.addView(menuRow("Phone", R.drawable.ic_phone, lime) { openPhone() })
+        right.addView(menuRow("Internet", R.drawable.ic_maps, lime) {
+            try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"))) } catch (_: Exception) {}
+        })
+        right.addView(menuRow("Apps", R.drawable.ic_apps, lime) { showApps() })
+        mid.addView(right, LinearLayout.LayoutParams(dp(150), -1))
+        root.addView(mid)
+
+        // ---- BOTTOM ----
+        val bot = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(-1, dp(36))
+        }
+        bot.addView(TextView(this).apply { text = "\uD83D\uDCF6"; textSize = 18f })
+        bot.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
+        bot.addView(TextView(this).apply {
+            text = "\uD83D\uDD06"; textSize = 18f
+            setOnClickListener { openSettings() }
+        })
+        root.addView(bot)
 
         setContentView(root)
 
-        // tick: digital top clock + dial date
+        var lastArt = ""
         handler.post(object : Runnable {
             override fun run() {
                 val now = Calendar.getInstance()
-                digitalTop?.text = String.format(Locale.getDefault(), "%02d:%02d:%02d",
-                    now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE), now.get(Calendar.SECOND))
-                stageClock?.dateText = SimpleDateFormat("EEE, MMM dd  •  yyyy", Locale.getDefault()).format(now.time)
+                timeTv.text = String.format(Locale.getDefault(), "%02d:%02d",
+                    now.get(Calendar.HOUR_OF_DAY), now.get(Calendar.MINUTE))
+                dayTv.text = SimpleDateFormat("d", Locale.getDefault()).format(now.time)
+                monthTv.text = SimpleDateFormat("MMMM", Locale.getDefault()).format(now.time)
+                weekTv.text = SimpleDateFormat("EEEE", Locale.getDefault()).format(now.time)
+                val np = MusicService.nowPlaying
+                if (MusicService.playing && np != null) {
+                    if (np.path != lastArt) {
+                        lastArt = np.path
+                        val b = np.art?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                        if (b != null) artIv.setImageBitmap(b) else artIv.setImageResource(R.drawable.ic_music)
+                    }
+                    artIv.visibility = View.VISIBLE
+                    titleTv.visibility = View.VISIBLE
+                    titleTv.text = np.title
+                    speedCol.visibility = View.GONE
+                } else {
+                    artIv.visibility = View.GONE
+                    titleTv.visibility = View.GONE
+                    speedCol.visibility = View.VISIBLE
+                }
+                dial.progress = (speedTv.text.toString().toFloatOrNull() ?: 0f) / 200f
                 handler.postDelayed(this, 1000)
             }
         })
@@ -280,6 +277,56 @@ class MainActivity : Activity(), LocationListener {
         }
     }
 
+    private fun menuRow(label: String, iconRes: Int, lime: Int, action: () -> Unit): LinearLayout {
+        return LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutParams = LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(6) }
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#3a3f44"), Color.parseColor("#23272b"))).apply {
+                cornerRadius = dp(6).toFloat()
+                setStroke(dp(1), Color.parseColor("#0c0e10"))
+            }
+            isClickable = true; isFocusable = true
+            setOnClickListener {
+                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                    intArrayOf(Color.parseColor("#8a9a1b"), lime)).apply {
+                    cornerRadius = dp(6).toFloat(); setStroke(dp(1), Color.parseColor("#0c0e10"))
+                }
+                action()
+            }
+            addView(TextView(this@MainActivity).apply {
+                text = label; textSize = 13f; setTextColor(Color.parseColor("#cfd4da"))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) }
+            })
+            addView(ImageView(this@MainActivity).apply {
+                setImageResource(iconRes); setColorFilter(Color.parseColor("#9aa0a6"))
+                layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(12) }
+            })
+        }
+    }
+
+    private fun segBtn(iconRes: Int, action: () -> Unit): ImageView {
+        return ImageView(this).apply {
+            setImageResource(iconRes); setColorFilter(Color.parseColor("#d0d4d8"))
+            setPadding(dp(10), dp(10), dp(10), dp(10))
+            background = GradientDrawable().apply {
+                shape = GradientDrawable.OVAL
+                setColor(Color.argb(140, 30, 33, 37))
+                setStroke(dp(1), Color.parseColor("#0c0e10"))
+            }
+            isClickable = true; isFocusable = true
+            setOnClickListener { action() }
+        }
+    }
+
+    private fun vol(dir: Int) {
+        try {
+            val a = getSystemService(AUDIO_SERVICE) as AudioManager
+            a.adjustStreamVolume(AudioManager.STREAM_MUSIC,
+                if (dir < 0) AudioManager.ADJUST_LOWER else AudioManager.ADJUST_RAISE,
+                AudioManager.FLAG_SHOW_UI)
+        } catch (_: Exception) {}
+    }
     private fun applyNavState(instr: String) {
         val active = instr.isNotBlank() && instr != "No active navigation" && instr != "No active route"
         stageClock?.visibility = if (active) View.GONE else View.VISIBLE
@@ -462,6 +509,7 @@ class MainActivity : Activity(), LocationListener {
         val accuracy = if (location.hasAccuracy()) "±${location.accuracy.toInt()} m" else ""
         val decorView = window.decorView
         decorView.findViewWithTag<TextView>("speedValue")?.text = String.format(Locale.getDefault(), "%.0f", kmh)
+        decorView.findViewWithTag<TextView>("dialSpeed")?.text = String.format(Locale.getDefault(), "%.0f", kmh)
         decorView.findViewWithTag<TextView>("gpsStatus")?.text = "GPS FIX  •  $accuracy"
 
         val now = System.currentTimeMillis()
