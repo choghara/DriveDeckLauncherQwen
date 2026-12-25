@@ -23,6 +23,7 @@ import android.view.Gravity
 import android.view.KeyEvent
 import android.view.MotionEvent
 import android.view.View
+import android.graphics.drawable.LayerDrawable
 import android.graphics.BitmapFactory
 import android.graphics.Canvas
 import android.graphics.drawable.VectorDrawable
@@ -130,73 +131,107 @@ class MainActivity : Activity(), LocationListener {
         showingApps = false
         locationStarted = false
         val lime = Color.parseColor("#D4E157")
+        var dialMode = 0
+        var lastPlaying = false
+        var lastArt = ""
 
-        val root = LinearLayout(this).apply {
+        val root = FrameLayout(this)
+        root.addView(CarbonBackgroundView(this), FrameLayout.LayoutParams(-1, -1))
+        val col = LinearLayout(this).apply {
             orientation = LinearLayout.VERTICAL
-            setPadding(dp(14), dp(10), dp(14), dp(8))
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#17191c"), Color.parseColor("#0b0d10")))
+            setPadding(dp(16), dp(6), dp(16), dp(6))
+            layoutParams = FrameLayout.LayoutParams(-1, -1)
         }
+        root.addView(col)
 
-        // ---- TOP BAR ----
         val top = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, dp(52))
+            layoutParams = LinearLayout.LayoutParams(-1, dp(50))
         }
         top.addView(ImageView(this).apply {
             setImageResource(R.drawable.app_logo)
-            layoutParams = LinearLayout.LayoutParams(dp(34), dp(34)).apply { marginEnd = dp(10) }
+            layoutParams = LinearLayout.LayoutParams(dp(36), dp(36)).apply { marginEnd = dp(12) }
         })
-        val dayTv = TextView(this).apply { textSize = 30f; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD) }
+        val dayTv = TextView(this).apply { textSize = 34f; setTextColor(Color.WHITE); setTypeface(null, Typeface.BOLD) }
         top.addView(dayTv)
         val dateCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; setPadding(dp(8), 0, 0, 0) }
-        val monthTv = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#9aa0a6")) }
-        val weekTv = TextView(this).apply { textSize = 12f; setTextColor(Color.parseColor("#9aa0a6")) }
+        val monthTv = TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#b9bfc5")) }
+        val weekTv = TextView(this).apply { textSize = 13f; setTextColor(Color.parseColor("#b9bfc5")) }
         dateCol.addView(monthTv); dateCol.addView(weekTv)
         top.addView(dateCol)
         top.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
-        val timeTv = TextView(this).apply { textSize = 26f; setTextColor(Color.WHITE); typeface = Typeface.MONOSPACE }
+        val timeTv = TextView(this).apply {
+            textSize = 30f; setTextColor(Color.parseColor("#e8eaec"))
+            setTypeface(Typeface.create("sans-serif-light", Typeface.NORMAL))
+        }
         top.addView(timeTv)
         top.addView(ImageView(this).apply {
-            setImageResource(R.drawable.ic_apps); setColorFilter(Color.parseColor("#9aa0a6"))
-            layoutParams = LinearLayout.LayoutParams(dp(30), dp(30)).apply { marginStart = dp(12) }
+            setImageResource(R.drawable.ic_apps); setColorFilter(Color.parseColor("#b9bfc5"))
+            layoutParams = LinearLayout.LayoutParams(dp(28), dp(28)).apply { marginStart = dp(14) }
             setOnClickListener { showApps() }
         })
-        root.addView(top)
+        col.addView(top)
 
-        // ---- MIDDLE ----
         val mid = LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL
-            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f).apply { topMargin = dp(8) }
+            layoutParams = LinearLayout.LayoutParams(-1, 0, 1f)
         }
-        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val left = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         left.addView(menuRow("Files Manager", R.drawable.ic_apps, lime) { showApps() })
         left.addView(menuRow("Navi", R.drawable.ic_maps, lime) { openMaps() })
         left.addView(menuRow("Music", R.drawable.ic_music, lime) { openMusic() })
-        mid.addView(left, LinearLayout.LayoutParams(dp(150), -1))
+        mid.addView(left, LinearLayout.LayoutParams(dp(170), -1))
 
         val center = FrameLayout(this).apply {
-            layoutParams = LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(10); marginEnd = dp(10) }
+            layoutParams = LinearLayout.LayoutParams(0, -1, 1f).apply { marginStart = dp(6); marginEnd = dp(6) }
         }
         val dial = CockpitDialView(this)
         center.addView(dial, FrameLayout.LayoutParams(-1, -1))
 
+        val centerContent = FrameLayout(this).apply { isClickable = true; isFocusable = true }
         val speedCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER }
         val speedTv = TextView(this).apply {
-            text = "0"; textSize = 46f; setTextColor(Color.WHITE); typeface = Typeface.MONOSPACE
-            setTypeface(Typeface.MONOSPACE, Typeface.BOLD); tag = "dialSpeed"
+            text = "0"; textSize = 52f; setTextColor(Color.WHITE)
+            setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD)); tag = "dialSpeed"
         }
         speedCol.addView(speedTv)
-        speedCol.addView(TextView(this).apply { text = "KM/H"; textSize = 12f; setTextColor(Color.parseColor("#9aa0a6")) })
-        center.addView(speedCol, FrameLayout.LayoutParams(-2, -2, Gravity.CENTER))
+        speedCol.addView(TextView(this).apply { text = "KM/H"; textSize = 13f; setTextColor(Color.parseColor("#9aa0a6")) })
+        centerContent.addView(speedCol, FrameLayout.LayoutParams(-1, -1))
 
-        val artIv = ImageView(this).apply { scaleType = ImageView.ScaleType.CENTER_CROP; visibility = View.GONE }
-        center.addView(artIv, FrameLayout.LayoutParams(dp(150), dp(150), Gravity.CENTER))
-        val titleTv = TextView(this).apply {
-            textSize = 12f; setTextColor(Color.WHITE); visibility = View.GONE
-            setShadowLayer(4f, 0f, 1f, Color.BLACK)
+        val musicCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; visibility = View.GONE }
+        val artIv = ImageView(this).apply {
+            scaleType = ImageView.ScaleType.CENTER_CROP
+            setImageResource(R.drawable.ic_music)
+            outlineProvider = object : ViewOutlineProvider() {
+                override fun getOutline(v: View, o: Outline) { o.setOval(0, 0, v.width, v.height) }
+            }
+            clipToOutline = true
         }
-        center.addView(titleTv, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(70) })
+        musicCol.addView(artIv, LinearLayout.LayoutParams(-1, 0, 1f))
+        val titleTv = TextView(this).apply { textSize = 13f; setTextColor(Color.WHITE); maxLines = 1; gravity = Gravity.CENTER; setTypeface(null, Typeface.BOLD) }
+        val artistTv = TextView(this).apply { textSize = 10f; setTextColor(Color.parseColor("#9aa0a6")); maxLines = 1; gravity = Gravity.CENTER }
+        musicCol.addView(titleTv, LinearLayout.LayoutParams(-1, -2).apply { topMargin = dp(4) })
+        musicCol.addView(artistTv, LinearLayout.LayoutParams(-1, -2))
+        centerContent.addView(musicCol, FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(12), dp(12), dp(12), dp(12)) })
+
+        val clockFace = AnalogClockView(this).apply { compact = true; dateText = ""; visibility = View.GONE }
+        centerContent.addView(clockFace, FrameLayout.LayoutParams(-1, -1).apply { setMargins(dp(8), dp(8), dp(8), dp(8)) })
+        center.addView(centerContent, FrameLayout.LayoutParams(dp(160), dp(160), Gravity.CENTER))
+
+        val modeTv = TextView(this).apply {
+            text = "SPEED"; textSize = 9f; letterSpacing = 0.25f
+            setTextColor(Color.parseColor("#6f757b")); gravity = Gravity.CENTER
+        }
+        center.addView(modeTv, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(2) })
+
+        fun renderMode() {
+            speedCol.visibility = if (dialMode == 0) View.VISIBLE else View.GONE
+            musicCol.visibility = if (dialMode == 1) View.VISIBLE else View.GONE
+            clockFace.visibility = if (dialMode == 2) View.VISIBLE else View.GONE
+            modeTv.text = arrayOf("SPEED", "MEDIA", "CLOCK")[dialMode]
+        }
+        centerContent.setOnClickListener { dialMode = (dialMode + 1) % 3; renderMode() }
+        renderMode()
 
         val segs = mutableListOf<ImageView>()
         segs.add(segBtn(R.drawable.ic_vol_down) { vol(-1) })
@@ -206,42 +241,63 @@ class MainActivity : Activity(), LocationListener {
         segs.add(segBtn(R.drawable.ic_play) { mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) })
         segs.add(segBtn(R.drawable.ic_shuffle) { openMusic() })
         val angles = doubleArrayOf(-120.0, -60.0, 180.0, 0.0, 120.0, 60.0)
-        segs.forEach { center.addView(it, FrameLayout.LayoutParams(dp(42), dp(42), Gravity.CENTER)) }
+        segs.forEach { center.addView(it, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.CENTER)) }
         center.post {
-            val r = minOf(center.width, center.height) / 2f * 0.80f
+            val m = minOf(center.width, center.height)
+            val metalR = m / 2f * 0.94f
+            val innerR = metalR * 0.66f
+            val r = (metalR + innerR) / 2f
             segs.forEachIndexed { i, b ->
                 val a = Math.toRadians(angles[i])
                 b.translationX = (Math.cos(a) * r).toFloat()
                 b.translationY = (Math.sin(a) * r).toFloat()
             }
+            val csz = (innerR * 2 * 0.90f).toInt()
+            centerContent.layoutParams = FrameLayout.LayoutParams(csz, csz, Gravity.CENTER)
         }
         mid.addView(center)
 
-        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL }
+        val right = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER_VERTICAL }
         right.addView(menuRow("Phone", R.drawable.ic_phone, lime) { openPhone() })
-        right.addView(menuRow("Internet", R.drawable.ic_maps, lime) {
+        right.addView(menuRow("Internet", R.drawable.ic_wifi, lime) {
             try { startActivity(Intent(Intent.ACTION_VIEW, Uri.parse("https://www.google.com"))) } catch (_: Exception) {}
         })
         right.addView(menuRow("Apps", R.drawable.ic_apps, lime) { showApps() })
-        mid.addView(right, LinearLayout.LayoutParams(dp(150), -1))
-        root.addView(mid)
+        mid.addView(right, LinearLayout.LayoutParams(dp(170), -1))
+        col.addView(mid)
 
-        // ---- BOTTOM ----
-        val bot = LinearLayout(this).apply {
-            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, dp(36))
-        }
-        bot.addView(TextView(this).apply { text = "\uD83D\uDCF6"; textSize = 18f })
-        bot.addView(View(this).apply { layoutParams = LinearLayout.LayoutParams(0, -1, 1f) })
+        val bot = FrameLayout(this).apply { layoutParams = LinearLayout.LayoutParams(-1, dp(46)) }
+        bot.addView(View(this).apply {
+            layoutParams = FrameLayout.LayoutParams(-1, dp(2), Gravity.TOP).apply { topMargin = dp(6) }
+            background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
+                intArrayOf(Color.parseColor("#14161a"), Color.parseColor("#5a5f64"), Color.parseColor("#14161a")))
+        })
         bot.addView(TextView(this).apply {
-            text = "\uD83D\uDD06"; textSize = 18f
+            text = "DRIVEDECK"; textSize = 10f; letterSpacing = 0.2f
+            setTextColor(Color.parseColor("#12100a")); setTypeface(null, Typeface.BOLD)
+            setPadding(dp(16), dp(4), dp(16), dp(4))
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#ffc24d"), Color.parseColor("#ff8a00"))).apply { cornerRadius = dp(12).toFloat() }
+            layoutParams = FrameLayout.LayoutParams(-2, -2, Gravity.TOP or Gravity.CENTER_HORIZONTAL)
+        })
+        val botRight = LinearLayout(this).apply {
+            orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
+            layoutParams = FrameLayout.LayoutParams(-2, -1, Gravity.END or Gravity.CENTER_VERTICAL)
+        }
+        botRight.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_wifi); setColorFilter(Color.parseColor("#b9bfc5"))
+            layoutParams = LinearLayout.LayoutParams(dp(22), dp(22)).apply { marginEnd = dp(28) }
+        })
+        botRight.addView(ImageView(this).apply {
+            setImageResource(R.drawable.ic_brightness); setColorFilter(Color.parseColor("#ffb020"))
+            layoutParams = LinearLayout.LayoutParams(dp(24), dp(24))
             setOnClickListener { openSettings() }
         })
-        root.addView(bot)
+        bot.addView(botRight)
+        col.addView(bot)
 
         setContentView(root)
 
-        var lastArt = ""
         handler.post(object : Runnable {
             override fun run() {
                 val now = Calendar.getInstance()
@@ -251,23 +307,21 @@ class MainActivity : Activity(), LocationListener {
                 monthTv.text = SimpleDateFormat("MMMM", Locale.getDefault()).format(now.time)
                 weekTv.text = SimpleDateFormat("EEEE", Locale.getDefault()).format(now.time)
                 val np = MusicService.nowPlaying
-                if (MusicService.playing && np != null) {
-                    if (np.path != lastArt) {
-                        lastArt = np.path
-                        val b = np.art?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
-                        if (b != null) artIv.setImageBitmap(b) else artIv.setImageResource(R.drawable.ic_music)
-                    }
-                    artIv.visibility = View.VISIBLE
-                    titleTv.visibility = View.VISIBLE
-                    titleTv.text = np.title
-                    speedCol.visibility = View.GONE
-                } else {
-                    artIv.visibility = View.GONE
-                    titleTv.visibility = View.GONE
-                    speedCol.visibility = View.VISIBLE
+                if (MusicService.playing && !lastPlaying) { dialMode = 1; renderMode() }
+                lastPlaying = MusicService.playing
+                if (np != null && np.path != lastArt) {
+                    lastArt = np.path
+                    val b = np.art?.let { BitmapFactory.decodeByteArray(it, 0, it.size) }
+                    if (b != null) artIv.setImageBitmap(b) else artIv.setImageResource(R.drawable.ic_music)
                 }
-                dial.progress = (speedTv.text.toString().toFloatOrNull() ?: 0f) / 200f
-                handler.postDelayed(this, 1000)
+                titleTv.text = np?.title ?: "Nothing playing"
+                artistTv.text = np?.artist ?: ""
+                dial.progress = when (dialMode) {
+                    0 -> (speedTv.text.toString().toFloatOrNull() ?: 0f) / 200f
+                    1 -> if (MusicService.durMs > 0) MusicService.posMs.toFloat() / MusicService.durMs else 0f
+                    else -> (now.get(Calendar.SECOND) + now.get(Calendar.MILLISECOND) / 1000f) / 60f
+                }
+                handler.postDelayed(this, 500)
             }
         })
 
@@ -276,43 +330,49 @@ class MainActivity : Activity(), LocationListener {
             navListenerRegistered = true
         }
     }
-
     private fun menuRow(label: String, iconRes: Int, lime: Int, action: () -> Unit): LinearLayout {
         return LinearLayout(this).apply {
             orientation = LinearLayout.HORIZONTAL; gravity = Gravity.CENTER_VERTICAL
-            layoutParams = LinearLayout.LayoutParams(-1, dp(46)).apply { bottomMargin = dp(6) }
-            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
-                intArrayOf(Color.parseColor("#3a3f44"), Color.parseColor("#23272b"))).apply {
-                cornerRadius = dp(6).toFloat()
-                setStroke(dp(1), Color.parseColor("#0c0e10"))
-            }
+            layoutParams = LinearLayout.LayoutParams(-1, dp(52)).apply { bottomMargin = dp(8) }
+            background = metalRow(false, lime)
             isClickable = true; isFocusable = true
-            setOnClickListener {
-                background = GradientDrawable(GradientDrawable.Orientation.LEFT_RIGHT,
-                    intArrayOf(Color.parseColor("#8a9a1b"), lime)).apply {
-                    cornerRadius = dp(6).toFloat(); setStroke(dp(1), Color.parseColor("#0c0e10"))
-                }
-                action()
-            }
+            setOnClickListener { background = metalRow(true, lime); action() }
             addView(TextView(this@MainActivity).apply {
-                text = label; textSize = 13f; setTextColor(Color.parseColor("#cfd4da"))
-                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(12) }
+                text = label; textSize = 14f; setTextColor(Color.parseColor("#d3d7db"))
+                layoutParams = LinearLayout.LayoutParams(0, -2, 1f).apply { marginStart = dp(14) }
             })
             addView(ImageView(this@MainActivity).apply {
-                setImageResource(iconRes); setColorFilter(Color.parseColor("#9aa0a6"))
-                layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(12) }
+                setImageResource(iconRes); setColorFilter(Color.parseColor("#aeb4ba"))
+                layoutParams = LinearLayout.LayoutParams(dp(20), dp(20)).apply { marginEnd = dp(14) }
             })
+        }
+    }
+
+    private fun metalRow(active: Boolean, lime: Int): LayerDrawable {
+        val body = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+            if (active) intArrayOf(Color.parseColor("#cddc39"), Color.parseColor("#8a9a1b"), Color.parseColor("#5f6c12"))
+            else intArrayOf(Color.parseColor("#6a6f74"), Color.parseColor("#3a3f44"), Color.parseColor("#23272b"), Color.parseColor("#383d42"))).apply {
+            cornerRadius = dp(5).toFloat()
+            setStroke(dp(1), Color.parseColor("#0c0e10"))
+        }
+        val hi = GradientDrawable().apply {
+            setColor(Color.argb(if (active) 90 else 70, 255, 255, 255))
+            cornerRadius = dp(5).toFloat()
+        }
+        return LayerDrawable(arrayOf(body, hi)).apply {
+            setLayerInset(1, dp(2), dp(2), dp(2), dp(40))
         }
     }
 
     private fun segBtn(iconRes: Int, action: () -> Unit): ImageView {
         return ImageView(this).apply {
-            setImageResource(iconRes); setColorFilter(Color.parseColor("#d0d4d8"))
-            setPadding(dp(10), dp(10), dp(10), dp(10))
-            background = GradientDrawable().apply {
+            setImageResource(iconRes); setColorFilter(Color.parseColor("#d6dade"))
+            setPadding(dp(12), dp(12), dp(12), dp(12))
+            elevation = dp(4).toFloat()
+            background = GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                intArrayOf(Color.parseColor("#5a5f64"), Color.parseColor("#2a2e32"))).apply {
                 shape = GradientDrawable.OVAL
-                setColor(Color.argb(140, 30, 33, 37))
-                setStroke(dp(1), Color.parseColor("#0c0e10"))
+                setStroke(dp(1), Color.parseColor("#101214"))
             }
             isClickable = true; isFocusable = true
             setOnClickListener { action() }
