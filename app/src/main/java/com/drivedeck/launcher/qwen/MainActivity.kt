@@ -197,8 +197,11 @@ class MainActivity : Activity(), LocationListener {
             text = "0"; textSize = 52f; setTextColor(Color.WHITE)
             setTypeface(Typeface.create("sans-serif-condensed", Typeface.BOLD)); tag = "dialSpeed"
         }
-        speedCol.addView(speedTv)
-        speedCol.addView(TextView(this).apply { text = "KM/H"; textSize = 13f; setTextColor(Color.parseColor("#9aa0a6")) })
+        speedTv.gravity = Gravity.CENTER
+        speedCol.addView(speedTv, LinearLayout.LayoutParams(-1, -2))
+        speedCol.addView(TextView(this).apply {
+            text = "KM/H"; textSize = 13f; setTextColor(Color.parseColor("#9aa0a6")); gravity = Gravity.CENTER
+        }, LinearLayout.LayoutParams(-1, -2))
         centerContent.addView(speedCol, FrameLayout.LayoutParams(-1, -1))
 
         val musicCol = LinearLayout(this).apply { orientation = LinearLayout.VERTICAL; gravity = Gravity.CENTER; visibility = View.GONE }
@@ -225,7 +228,8 @@ class MainActivity : Activity(), LocationListener {
             text = "SPEED"; textSize = 9f; letterSpacing = 0.25f
             setTextColor(Color.parseColor("#6f757b")); gravity = Gravity.CENTER
         }
-        center.addView(modeTv, FrameLayout.LayoutParams(-2, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(2) })
+        modeTv.gravity = Gravity.CENTER
+        centerContent.addView(modeTv, FrameLayout.LayoutParams(-1, -2, Gravity.BOTTOM or Gravity.CENTER_HORIZONTAL).apply { bottomMargin = dp(6) })
 
         fun renderMode() {
             speedCol.visibility = if (dialMode == 0) View.VISIBLE else View.GONE
@@ -236,25 +240,20 @@ class MainActivity : Activity(), LocationListener {
         centerContent.setOnClickListener { dialMode = (dialMode + 1) % 3; renderMode() }
         renderMode()
 
-        val segs = mutableListOf<ImageView>()
-        segs.add(segBtn(R.drawable.ic_vol_down) { vol(-1) })
-        segs.add(segBtn(R.drawable.ic_vol_up) { vol(1) })
-        segs.add(segBtn(R.drawable.ic_prev) { mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS) })
-        segs.add(segBtn(R.drawable.ic_next) { mediaKey(KeyEvent.KEYCODE_MEDIA_NEXT) })
-        segs.add(segBtn(R.drawable.ic_play) { mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE) })
-        segs.add(segBtn(R.drawable.ic_shuffle) { openMusic() })
-        val angles = doubleArrayOf(-120.0, -60.0, 180.0, 0.0, 120.0, 60.0)
-        segs.forEach { center.addView(it, FrameLayout.LayoutParams(dp(46), dp(46), Gravity.CENTER)) }
+        dial.onSegment = { i ->
+            when (i) {
+                0 -> vol(-1)
+                1 -> vol(1)
+                2 -> mediaKey(KeyEvent.KEYCODE_MEDIA_PREVIOUS)
+                3 -> mediaKey(KeyEvent.KEYCODE_MEDIA_NEXT)
+                4 -> mediaKey(KeyEvent.KEYCODE_MEDIA_PLAY_PAUSE)
+                else -> openMusic()
+            }
+        }
         center.post {
             val m = minOf(center.width, center.height)
             val metalR = m / 2f * 0.94f
             val innerR = metalR * 0.66f
-            val r = (metalR + innerR) / 2f
-            segs.forEachIndexed { i, b ->
-                val a = Math.toRadians(angles[i])
-                b.translationX = (Math.cos(a) * r).toFloat()
-                b.translationY = (Math.sin(a) * r).toFloat()
-            }
             val csz = (innerR * 2 * 0.90f).toInt()
             centerContent.layoutParams = FrameLayout.LayoutParams(csz, csz, Gravity.CENTER)
         }
